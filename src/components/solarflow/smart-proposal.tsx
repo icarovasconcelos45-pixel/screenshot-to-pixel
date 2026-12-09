@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ClientOnly } from "@tanstack/react-router";
 import { FileText, Download, MessageCircle, MapPin, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -186,7 +187,10 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
             </label>
             <label>
               Distribuidora
-              <input value={data.utility} onChange={(e) => updateField("utility", e.target.value)} />
+              <input
+                value={data.utility}
+                onChange={(e) => updateField("utility", e.target.value)}
+              />
             </label>
             <label>
               Rua
@@ -198,7 +202,10 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
             </label>
             <label>
               Bairro
-              <input value={data.district} onChange={(e) => updateField("district", e.target.value)} />
+              <input
+                value={data.district}
+                onChange={(e) => updateField("district", e.target.value)}
+              />
             </label>
             <label>
               Cidade
@@ -287,7 +294,9 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
             <MapPin size={18} className="text-primary" />
             📍 Módulos sobre o telhado (imagem de satélite, escala real)
           </h3>
-          <RoofMap address={address} modules={size.modules} />
+          <ClientOnly fallback={<div className="smart-map" />}>
+            <RoofMap address={address} modules={size.modules} />
+          </ClientOnly>
           <p className="subtle">
             Orientação ideal: Norte | Inclinação: 18° | Área necessária: {size.area}m²
           </p>

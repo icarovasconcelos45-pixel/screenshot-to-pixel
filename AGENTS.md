@@ -51,3 +51,4 @@ Common findings:
 - Keep commercial database data tenant-protected with server-verified membership and separate roles; demo buttons must never grant database privileges.
 - Dynamically load Leaflet inside effects and isolate the map behind ClientOnly, because server rendering cannot evaluate browser-only map APIs.
 - Keep solar calculation and pricing helpers in the shared domain module and cover concrete rules with focused tests.
+- Keep each roof module's position and rotation independent in browser-safe geometry helpers; map zoom must not change its physical dimensions.

@@ -1,82 +1,198 @@
 import { useEffect, useRef, useState } from "react";
-
-/** Real 580 W module footprint in meters. */
-export const MODULE_LENGTH = 2.278;
-export const MODULE_WIDTH = 1.134;
-const GAP = 0.02;
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  RotateCcw,
+  RotateCw,
+  Grid2X2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  MODULE_LENGTH,
+  MODULE_WIDTH,
+  createRoofLayout,
+  moduleCorners,
+  moveModule,
+  updateRoofModule,
+  type RoofModule,
+} from "@/lib/solarflow/roof-layout";
 
 type Props = { address: string; modules: number };
+type MapApi = {
+  select: (index: number) => void;
+  rotate: (rotation: number) => void;
+  move: (east: number, north: number) => void;
+  arrange: (columns: number) => void;
+};
 
 export default function RoofMap({ address, modules }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const [rotation, setRotation] = useState(0);
+  const api = useRef<MapApi | null>(null);
+  const [selected, setSelected] = useState<{ index: number; rotation: number } | null>(null);
   const [columns, setColumns] = useState(Math.min(modules, Math.ceil(Math.sqrt(modules * 2))));
   const [status, setStatus] = useState("Localizando o telhado...");
-  const api = useRef<{ draw: (rot: number, cols: number) => void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     let dispose = () => {};
+    setSelected(null);
+    setStatus("Localizando o telhado...");
     const run = async () => {
       const L = await import("leaflet");
-      const query = new URLSearchParams({ format: "json", limit: "1", q: address });
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?${query.toString()}`);
-      const found: unknown = await res.json();
       let lat = -26.3044;
-      let lon = -48.8487;
-      const first = Array.isArray(found) ? (found[0] as unknown) : undefined;
-      if (first && typeof first === "object" && "lat" in first && "lon" in first) {
-        lat = Number(first.lat);
-        lon = Number(first.lon);
-        setStatus("Arraste o ponto laranja para posicionar os módulos sobre o telhado.");
-      } else {
-        setStatus("Endereço não localizado: arraste o ponto até o telhado do cliente.");
+      let lng = -48.8487;
+      let located = false;
+      try {
+        const query = new URLSearchParams({ format: "json", limit: "1", q: address });
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?${query.toString()}`,
+        );
+        const found: unknown = await response.json();
+        const first: unknown = Array.isArray(found) ? found[0] : undefined;
+        if (first && typeof first === "object" && "lat" in first && "lon" in first) {
+          const latitude = Number(first.lat);
+          const longitude = Number(first.lon);
+          if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+            lat = latitude;
+            lng = longitude;
+            located = true;
+          }
+        }
+      } catch {
+        /* Keep the map usable when address lookup is unavailable. */
       }
       if (cancelled || !ref.current) return;
-      const map = L.map(ref.current, { maxZoom: 21 }).setView([lat, lon], 20);
+      setStatus(
+        located
+          ? ""
+          : "Endereço não localizado. Mapa aberto em Joinville; confirme o telhado do cliente.",
+      );
+      const map = L.map(ref.current, { maxZoom: 21 }).setView([lat, lng], 20);
       L.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         { attribution: "Imagem de satélite © Esri", maxNativeZoom: 19, maxZoom: 21 },
       ).addTo(map);
-      const layer = L.layerGroup().addTo(map);
-      const handle = L.marker([lat, lon], { draggable: true }).addTo(map);
-      let rot = 0;
-      let cols = 1;
-      const draw = (r: number, c: number) => {
-        rot = r;
-        cols = Math.max(1, c);
-        layer.clearLayers();
-        const center = handle.getLatLng();
-        const mLat = 111_320;
-        const mLon = 111_320 * Math.cos((center.lat * Math.PI) / 180);
-        const rows = Math.ceil(modules / cols);
-        const w = MODULE_WIDTH + GAP;
-        const h = MODULE_LENGTH + GAP;
-        const rad = (rot * Math.PI) / 180;
-        const toLatLng = (x: number, y: number): [number, number] => {
-          const rx = x * Math.cos(rad) - y * Math.sin(rad);
-          const ry = x * Math.sin(rad) + y * Math.cos(rad);
-          return [center.lat + ry / mLat, center.lng + rx / mLon];
-        };
-        for (let i = 0; i < modules; i++) {
-          const x0 = (i % cols) * w - (cols * w) / 2;
-          const y0 = (rows * h) / 2 - Math.floor(i / cols) * h;
-          L.polygon(
-            [
-              toLatLng(x0, y0),
-              toLatLng(x0 + MODULE_WIDTH, y0),
-              toLatLng(x0 + MODULE_WIDTH, y0 - MODULE_LENGTH),
-              toLatLng(x0, y0 - MODULE_LENGTH),
-            ],
-            { color: "#f97316", weight: 1, fillColor: "#1e3a8a", fillOpacity: 0.85 },
-          ).addTo(layer);
-        }
+      let layout = createRoofLayout(modules, Math.ceil(Math.sqrt(modules * 2)), {
+        lat,
+        lng,
+        rotation: 0,
+      });
+      let active = 0;
+      const polygons = layout.map((module, index) =>
+        L.polygon(moduleCorners(module), {
+          className: "roof-map-module",
+          weight: 2,
+          fillOpacity: 0.7,
+        })
+          .addTo(map)
+          .bindTooltip(String(index + 1), {
+            permanent: true,
+            direction: "center",
+            className: "roof-module-number",
+          }),
+      );
+      const select = (index: number) => {
+        const module = layout[index];
+        if (!module) return;
+        active = index;
+        polygons.forEach((polygon, current) => {
+          const element = polygon.getElement();
+          element?.classList.toggle("is-selected", current === active);
+          element?.setAttribute("aria-pressed", String(current === active));
+        });
+        setSelected({ index, rotation: module.rotation });
       };
-      handle.on("drag", () => draw(rot, cols));
-      api.current = { draw };
-      dispose = () => map.remove();
+      const update = (index: number, changes: Partial<RoofModule>) => {
+        layout = updateRoofModule(layout, index, changes);
+        const module = layout[index];
+        const polygon = polygons[index];
+        if (!module || !polygon) return;
+        polygon.setLatLngs(moduleCorners(module));
+        polygon.setTooltipContent(String(index + 1));
+        polygon.getTooltip()?.setLatLng(L.latLng(module.lat, module.lng));
+        if (index === active) setSelected({ index, rotation: module.rotation });
+      };
+      let drag: {
+        index: number;
+        pointerId: number;
+        start: RoofModule;
+        lat: number;
+        lng: number;
+      } | null = null;
+      const pointerMove = (event: PointerEvent) => {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        event.preventDefault();
+        const position = map.mouseEventToLatLng(event);
+        update(drag.index, {
+          lat: drag.start.lat + position.lat - drag.lat,
+          lng: drag.start.lng + position.lng - drag.lng,
+        });
+      };
+      const pointerUp = (event: PointerEvent) => {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        drag = null;
+        map.dragging.enable();
+      };
+      polygons.forEach((polygon, index) => {
+        const element = polygon.getElement();
+        if (!element) return;
+        element.setAttribute("role", "button");
+        element.setAttribute("tabindex", "0");
+        element.setAttribute("aria-label", `Módulo ${index + 1}`);
+        element.addEventListener("pointerdown", (event) => {
+          if (!(event instanceof PointerEvent)) return;
+          if (event.button !== 0) return;
+          const start = layout[index];
+          if (!start) return;
+          event.preventDefault();
+          event.stopPropagation();
+          select(index);
+          const position = map.mouseEventToLatLng(event);
+          drag = { index, pointerId: event.pointerId, start, lat: position.lat, lng: position.lng };
+          element.setPointerCapture(event.pointerId);
+          map.dragging.disable();
+        });
+        element.addEventListener("keydown", (event) => {
+          if (!(event instanceof KeyboardEvent)) return;
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            select(index);
+          }
+        });
+      });
+      window.addEventListener("pointermove", pointerMove, { passive: false });
+      window.addEventListener("pointerup", pointerUp);
+      window.addEventListener("pointercancel", pointerUp);
+      api.current = {
+        select,
+        rotate: (rotation) => update(active, { rotation: Math.max(-180, Math.min(180, rotation)) }),
+        move: (east, north) => {
+          const module = layout[active];
+          if (module) update(active, moveModule(module, east, north));
+        },
+        arrange: (cols) => {
+          const center = map.getCenter();
+          layout = createRoofLayout(modules, cols, { lat: center.lat, lng: center.lng, rotation: 0 });
+          layout.forEach((module, index) => update(index, module));
+          select(active);
+        },
+      };
+      select(0);
+      const observer = new ResizeObserver(() => map.invalidateSize());
+      observer.observe(ref.current);
+      dispose = () => {
+        observer.disconnect();
+        window.removeEventListener("pointermove", pointerMove);
+        window.removeEventListener("pointerup", pointerUp);
+        window.removeEventListener("pointercancel", pointerUp);
+        map.remove();
+      };
     };
-    run().catch(() => setStatus("Não foi possível carregar a imagem de satélite."));
+    run().catch(() => {
+      if (!cancelled) setStatus("Não foi possível carregar a imagem de satélite.");
+    });
     return () => {
       cancelled = true;
       api.current = null;
@@ -84,38 +200,144 @@ export default function RoofMap({ address, modules }: Props) {
     };
   }, [address, modules]);
 
-  useEffect(() => {
-    api.current?.draw(rotation, columns);
-  });
-
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3 min-w-0">
       <div ref={ref} className="smart-map" aria-label={`${modules} módulos sobre o telhado`} />
-      <p className="subtle text-sm">{status}</p>
-      <div className="flex flex-wrap gap-3">
+      {status && (
+        <p className="subtle text-sm" role="status">
+          {status}
+        </p>
+      )}
+      <div className="flex flex-wrap items-end gap-3">
         <label>
-          Girar módulos: {rotation}°
+          Módulo selecionado
+          <select
+            aria-label="Módulo selecionado"
+            value={selected?.index ?? 0}
+            disabled={!selected}
+            onChange={(event) => api.current?.select(Number(event.target.value))}
+          >
+            {Array.from({ length: modules }, (_, index) => (
+              <option key={index} value={index}>
+                Módulo {index + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="min-w-0 flex-1">
+          Rotação individual: {selected?.rotation ?? 0}°
           <input
             type="range"
             min="-180"
             max="180"
-            value={rotation}
-            onChange={(e) => setRotation(Number(e.target.value))}
+            step="1"
+            value={selected?.rotation ?? 0}
+            disabled={!selected}
+            onChange={(event) => api.current?.rotate(Number(event.target.value))}
           />
         </label>
         <label>
+          Ângulo (°)
+          <input
+            className="w-24"
+            type="number"
+            min="-180"
+            max="180"
+            value={selected?.rotation ?? 0}
+            disabled={!selected}
+            onChange={(event) => api.current?.rotate(Number(event.target.value))}
+          />
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!selected}
+          title="Girar 15° à esquerda"
+          aria-label="Girar 15° à esquerda"
+          onClick={() => api.current?.rotate((selected?.rotation ?? 0) - 15)}
+        >
+          <RotateCcw />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!selected}
+          title="Girar 15° à direita"
+          aria-label="Girar 15° à direita"
+          onClick={() => api.current?.rotate((selected?.rotation ?? 0) + 15)}
+        >
+          <RotateCw />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!selected}
+          title="Mover 25 cm para oeste"
+          aria-label="Mover 25 cm para oeste"
+          onClick={() => api.current?.move(-0.25, 0)}
+        >
+          <ArrowLeft />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!selected}
+          title="Mover 25 cm para norte"
+          aria-label="Mover 25 cm para norte"
+          onClick={() => api.current?.move(0, 0.25)}
+        >
+          <ArrowUp />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!selected}
+          title="Mover 25 cm para sul"
+          aria-label="Mover 25 cm para sul"
+          onClick={() => api.current?.move(0, -0.25)}
+        >
+          <ArrowDown />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!selected}
+          title="Mover 25 cm para leste"
+          aria-label="Mover 25 cm para leste"
+          onClick={() => api.current?.move(0.25, 0)}
+        >
+          <ArrowRight />
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-end gap-3 border-t border-border pt-3">
+        <label>
           Módulos por fileira
           <input
+            className="w-24"
             type="number"
             min="1"
             max={modules}
             value={columns}
-            onChange={(e) => setColumns(Number(e.target.value))}
+            onChange={(event) =>
+              setColumns(
+                Math.max(1, Math.min(modules, Math.floor(Number(event.target.value)) || 1)),
+              )
+            }
           />
         </label>
+        <Button
+          variant="outline"
+          disabled={!selected}
+          onClick={() => api.current?.arrange(columns)}
+        >
+          <Grid2X2 />
+          Reorganizar todos
+        </Button>
       </div>
       <p className="subtle text-sm">
-        Cada módulo em escala real: {MODULE_LENGTH.toLocaleString("pt-BR")} m ×{" "}
+        Cada módulo: {MODULE_LENGTH.toLocaleString("pt-BR")} m ×{" "}
         {MODULE_WIDTH.toLocaleString("pt-BR")} m.
       </p>
     </div>
