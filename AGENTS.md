@@ -45,3 +45,9 @@ Common findings:
   handler.
 - Component defined inside a component: move it to module level.
 - File over 600 lines: move a component, hook or helper into its own file.
+
+## SolarFlow architecture
+- Keep the CRM demonstration in a shared React provider above the route outlet, so lead, chat, kit and calendar changes remain consistent across pages without pretending demo roles authorize database access.
+- Keep commercial database data tenant-protected with server-verified membership and separate roles; demo buttons must never grant database privileges.
+- Dynamically load Leaflet inside effects and isolate the map behind ClientOnly, because server rendering cannot evaluate browser-only map APIs.
+- Keep solar calculation and pricing helpers in the shared domain module and cover concrete rules with focused tests.

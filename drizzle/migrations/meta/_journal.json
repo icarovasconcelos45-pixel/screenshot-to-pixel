@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796852987440,
+      "tag": "0000_solarflow_crm_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796853364557,
+      "tag": "0001_solarflow_seller_access",
+      "breakpoints": true
+    }
+  ]
+}
