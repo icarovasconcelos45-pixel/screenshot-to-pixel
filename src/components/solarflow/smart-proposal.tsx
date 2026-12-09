@@ -15,6 +15,7 @@ import {
 import { extractInvoiceWithAi } from "@/lib/solarflow/invoice.functions";
 import { invoiceFileToBase64 } from "@/lib/solarflow/invoice";
 import { canReadInvoice } from "@/lib/solarflow/form";
+import RoofMap from "./roof-map";
 
 const STEPS = [
   "IA lendo fatura...",
@@ -284,21 +285,9 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
           </div>
           <h3 className="section-title flex gap-2 items-center mb-0">
             <MapPin size={18} className="text-primary" />
-            📍 Telhado localizado via Google Earth
+            📍 Módulos sobre o telhado (imagem de satélite, escala real)
           </h3>
-          <iframe
-            title="Mapa satélite do telhado"
-            sandbox="allow-scripts allow-popups"
-            className="smart-map"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            src={`https://maps.google.com/maps?q=${encodeURIComponent(address)}&t=k&z=19&output=embed`}
-          />
-          <div className="smart-roof" aria-label={`Layout com ${size.modules} módulos`}>
-            {Array.from({ length: size.modules }, (_, i) => (
-              <div key={i} className="smart-module" />
-            ))}
-          </div>
+          <RoofMap address={address} modules={size.modules} />
           <p className="subtle">
             Orientação ideal: Norte | Inclinação: 18° | Área necessária: {size.area}m²
           </p>
