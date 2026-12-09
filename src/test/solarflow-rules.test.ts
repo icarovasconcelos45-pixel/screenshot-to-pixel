@@ -56,3 +56,21 @@ describe("SolarFlow business rules", () => {
     expect(result.score).toBe(82);
   });
 });
+import { sizeSystem } from "@/lib/solarflow/smart-proposal";
+describe("Smart proposal sizing", () => {
+  const months = [720, 750, 810, 830, 790, 760, 740, 770, 800, 820, 780, 790];
+  it("averages 12 months, divides by 110 and rounds up to 7.5 kWp with 13 modules", () => {
+    const r = sizeSystem(months, 620, initialKits);
+    expect(r.total).toBe(9360);
+    expect(r.average).toBe(780);
+    expect(r.power).toBe(7.5);
+    expect(r.modules).toBe(13);
+    expect(r.area).toBe(26);
+  });
+  it("uses the nearest admin kit price, 95% savings and payback in months", () => {
+    const r = sizeSystem(months, 620, initialKits);
+    expect(r.kit?.power).toBe(6);
+    expect(r.savings).toBe(589);
+    expect(r.payback).toBe(Math.ceil(28500 / 589));
+  });
+});

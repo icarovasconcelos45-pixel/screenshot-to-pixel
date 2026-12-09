@@ -5,8 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Shell, Heading } from "./shell";
 import { useSolar } from "./store";
 import { downloadProposal } from "@/lib/solarflow/proposal";
+import { money } from "@/lib/solarflow/data";
+import { downloadSmartProposal, smartProposalMessage } from "@/lib/solarflow/smart-proposal";
 export function Proposals() {
-  const { leads, kits, role } = useSolar();
+  const { leads, kits, role, proposals } = useSolar();
   const [selected, setSelected] = useState("Moderno");
   const [leadId, setLeadId] = useState("1");
   const [company, setCompany] = useState("Solar Energia SC");
@@ -90,6 +92,46 @@ export function Proposals() {
           </section>
         ))}
       </div>
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold mb-3">Propostas geradas</h2>
+        {proposals.length === 0 ? (
+          <p className="subtle">
+            Nenhuma proposta inteligente ainda. Suba uma fatura na ficha do lead.
+          </p>
+        ) : (
+          <div className="grid gap-3">
+            {proposals.map((p) => {
+              const phone = leads.find((l) => l.id === p.leadId)?.phone ?? "";
+              return (
+                <div className="panel flex flex-wrap items-center justify-between gap-3" key={p.id}>
+                  <div className="min-w-0">
+                    <strong>{p.holder}</strong>
+                    <p className="subtle">
+                      {p.power.toLocaleString("pt-BR")} kWp • {p.modules} módulos • {money(p.price)}{" "}
+                      • payback {p.payback} meses
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" asChild>
+                      <a
+                        href={`https://wa.me/${phone.replaceAll(/\D/g, "")}?text=${encodeURIComponent(smartProposalMessage(p))}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        WhatsApp
+                      </a>
+                    </Button>
+                    <Button size="sm" onClick={() => downloadSmartProposal(p, company)}>
+                      <Download />
+                      PDF
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
       {brand && (
         <section className="mt-8">
           <h2 className="text-lg font-semibold mb-5">Identidade da empresa</h2>

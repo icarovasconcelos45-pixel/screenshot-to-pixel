@@ -16,6 +16,7 @@ import { useSolar } from "./store";
 import { stages, sellers, money, calculateSolar, type Lead } from "@/lib/solarflow/data";
 import { downloadProposal } from "@/lib/solarflow/proposal";
 import { formText, canReadInvoice } from "@/lib/solarflow/form";
+import { SmartProposalPanel } from "./smart-proposal";
 export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const { leads, setLeads, kits, setAppointments } = useSolar();
   const [editing, setEditing] = useState(!lead);
@@ -294,6 +295,7 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
                   </Button>
                 </div>
               </div>
+              <SmartProposalPanel lead={current} />
               {invoice && (
                 <div className="mt-5 border-t border-border pt-5">
                   <h3 className="section-title">Leitor de fatura • Simulação OCR</h3>

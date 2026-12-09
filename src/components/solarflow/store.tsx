@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { initialLeads, initialKits, type Lead } from "@/lib/solarflow/data";
+import type { SmartProposal } from "@/lib/solarflow/smart-proposal";
 type Appointment = {
   id: string;
   name: string;
@@ -11,6 +12,8 @@ type Appointment = {
 };
 type Message = { id: string; leadId: string; text: string; incoming: boolean };
 type Store = {
+  proposals: SmartProposal[];
+  setProposals: React.Dispatch<React.SetStateAction<SmartProposal[]>>;
   leads: Lead[];
   setLeads: React.Dispatch<React.SetStateAction<Lead[]>>;
   kits: typeof initialKits;
@@ -27,6 +30,7 @@ export function SolarProvider({ children }: { children: ReactNode }) {
   const [leads, setLeads] = useState(initialLeads);
   const [kits, setKits] = useState(initialKits);
   const [role, setRole] = useState("admin");
+  const [proposals, setProposals] = useState<SmartProposal[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([
     {
       id: "1",
@@ -75,6 +79,8 @@ export function SolarProvider({ children }: { children: ReactNode }) {
       value={{
         leads,
         setLeads,
+        proposals,
+        setProposals,
         kits,
         setKits,
         role,

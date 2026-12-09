@@ -990,3 +990,28 @@ a {
     }
   }
 }
+
+.smart-roof {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  padding: 18px;
+  background: var(--secondary);
+  border: 2px solid var(--muted-foreground);
+  border-radius: 4px;
+}
+.smart-module {
+  height: 34px;
+  background: #2563eb;
+  border: 1px solid #93c5fd;
+  border-radius: 2px;
+}
+.smart-map {
+  width: 100%;
+  height: 240px;
+  border: 0;
+  border-radius: 8px;
+}
+@keyframes smart-pulse { 50% { opacity: 0.45; } }
+.smart-reading { animation: smart-pulse 1.2s ease-in-out infinite; }
