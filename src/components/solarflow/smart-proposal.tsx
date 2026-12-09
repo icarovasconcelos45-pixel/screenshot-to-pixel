@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FileText, Download, MessageCircle, MapPin, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSolar } from "./store";
 import { money, type Lead } from "@/lib/solarflow/data";
 import {
-  sampleInvoice,
   fullAddress,
   sizeSystem,
   downloadSmartProposal,
@@ -13,26 +12,26 @@ import {
   type InvoiceData,
   type SmartProposal,
 } from "@/lib/solarflow/smart-proposal";
+import { extractInvoiceWithAi } from "@/lib/solarflow/invoice.functions";
+import { invoiceFileToBase64 } from "@/lib/solarflow/invoice";
+import { canReadInvoice } from "@/lib/solarflow/form";
 
-const STEPS = ["IA lendo fatura...", "extraindo 12 meses...", "localizando telhado..."];
+const STEPS = [
+  "IA lendo fatura...",
+  "extraindo consumo mensal...",
+  "organizando dados da proposta...",
+];
 
 export function SmartProposalPanel({ lead }: { lead: Lead }) {
   const { kits, setLeads, setProposals, setAppointments } = useSolar();
-  const [step, setStep] = useState(-1);
+  const [consent, setConsent] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [step, setStep] = useState(0);
   const [data, setData] = useState<InvoiceData | null>(null);
   const [roofArea, setRoofArea] = useState(40);
   const [saved, setSaved] = useState<SmartProposal | null>(null);
-
-  useEffect(() => {
-    if (step < 0 || step >= STEPS.length) return;
-    const t = setTimeout(() => {
-      if (step === STEPS.length - 1) {
-        setData(sampleInvoice(lead.name, lead.address, lead.city, lead.bill));
-        setStep(-1);
-      } else setStep(step + 1);
-    }, 900);
-    return () => clearTimeout(t);
-  }, [step, lead]);
+  const [error, setError] = useState("");
+  const [fileName, setFileName] = useState("");
 
   const size = data
     ? sizeSystem(
@@ -43,14 +42,66 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
     : null;
   const address = data ? fullAddress(data) : "";
 
+  function updateField<K extends keyof InvoiceData>(key: K, value: InvoiceData[K]) {
+    setData((current) => (current ? { ...current, [key]: value } : current));
+    setSaved(null);
+  }
+
+  async function uploadInvoice(file: File) {
+    if (!canReadInvoice(consent, file.name)) {
+      toast.error("Confirme a autorização do cliente antes de enviar a fatura");
+      return;
+    }
+
+    setData(null);
+    setSaved(null);
+    setError("");
+    setFileName(file.name);
+    setReading(true);
+    setStep(0);
+    const timer = window.setInterval(() => {
+      setStep((current) => Math.min(current + 1, STEPS.length - 1));
+    }, 1400);
+
+    try {
+      const fileData = await invoiceFileToBase64(file);
+      const result = await extractInvoiceWithAi({
+        data: { fileName: file.name, fileType: file.type, fileData },
+      });
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      setData(result.data);
+      toast.success("Fatura lida pela IA. Revise os dados antes de gerar a proposta.");
+    } catch (cause) {
+      console.error(cause);
+      setError(cause instanceof Error ? cause.message : "Não foi possível ler esta fatura.");
+    } finally {
+      window.clearInterval(timer);
+      setReading(false);
+    }
+  }
+
   function generate() {
     if (!data || !size) return;
+    if (
+      !data.holder ||
+      !data.street ||
+      !data.city ||
+      data.bill <= 0 ||
+      data.months.some((month) => month.kwh <= 0)
+    ) {
+      toast.error("Complete titular, endereço, valor da conta e consumos antes de gerar");
+      return;
+    }
     const p: SmartProposal = {
       id: crypto.randomUUID(),
       leadId: lead.id,
       holder: data.holder,
       address,
       average: size.average,
+      monthCount: data.months.length,
       power: size.power,
       modules: size.modules,
       kitName: size.kit?.name ?? "",
@@ -88,55 +139,125 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
     <div className="mt-5 border-t border-border pt-5">
       <h3 className="section-title flex gap-2 items-center">
         <Sparkles size={18} className="text-primary" />
-        Proposta inteligente
+        Proposta inteligente com IA
       </h3>
+      <label className="invoice-consent">
+        <input
+          type="checkbox"
+          checked={consent}
+          disabled={reading}
+          onChange={(e) => setConsent(e.target.checked)}
+        />
+        Cliente autorizou o uso dos dados da fatura para gerar a proposta?
+      </label>
       <label className="block">
-        <span className="subtle">📄 Subir Fatura de Energia (Celesc / Copel / etc)</span>
+        <span className="subtle">📄 Subir fatura de energia (JPG, PNG ou PDF, até 8 MB)</span>
         <input
           type="file"
           accept="image/jpeg,image/png,application/pdf"
           className="w-full mt-2"
           aria-label="Subir Fatura de Energia"
-          onChange={(e) => {
-            if (e.target.files?.[0]) {
-              setData(null);
-              setSaved(null);
-              setStep(0);
-            }
+          disabled={!consent || reading}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (file) await uploadInvoice(file);
           }}
         />
       </label>
-      {step >= 0 && (
-        <p className="smart-reading text-primary font-semibold mt-3">
-          {STEPS.slice(0, step + 1).join(" ")}
+      {fileName && <p className="subtle mt-2">Arquivo: {fileName}</p>}
+      {reading && (
+        <p className="smart-reading text-primary font-semibold mt-3" aria-live="polite">
+          {STEPS[step] ?? STEPS[0]}
+        </p>
+      )}
+      {error && (
+        <p className="text-destructive text-sm mt-3" role="alert">
+          {error}
         </p>
       )}
       {data && size && (
         <div className="mt-4 grid gap-4">
-          <div className="detail-info">
-            <p>
-              <span>Titular</span>
-              {data.holder}
-            </p>
-            <p>
-              <span>Endereço</span>
-              {address}
-            </p>
-            <p>
-              <span>Distribuidora</span>
-              {data.utility}
-            </p>
+          <p className="subtle">Confira e corrija os dados identificados pela IA.</p>
+          <div className="form-grid">
+            <label>
+              Titular
+              <input value={data.holder} onChange={(e) => updateField("holder", e.target.value)} />
+            </label>
+            <label>
+              Distribuidora
+              <input value={data.utility} onChange={(e) => updateField("utility", e.target.value)} />
+            </label>
+            <label>
+              Rua
+              <input value={data.street} onChange={(e) => updateField("street", e.target.value)} />
+            </label>
+            <label>
+              Número
+              <input value={data.number} onChange={(e) => updateField("number", e.target.value)} />
+            </label>
+            <label>
+              Bairro
+              <input value={data.district} onChange={(e) => updateField("district", e.target.value)} />
+            </label>
+            <label>
+              Cidade
+              <input value={data.city} onChange={(e) => updateField("city", e.target.value)} />
+            </label>
+            <label>
+              UF
+              <input
+                value={data.state}
+                maxLength={2}
+                onChange={(e) => updateField("state", e.target.value.toUpperCase())}
+              />
+            </label>
+            <label>
+              CEP
+              <input value={data.cep} onChange={(e) => updateField("cep", e.target.value)} />
+            </label>
+            <label>
+              Valor da fatura atual (R$)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={data.bill}
+                onChange={(e) => updateField("bill", Number(e.target.value))}
+              />
+            </label>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs">
-            {data.months.map((m) => (
-              <span key={m.month} className="panel px-2 py-1">
-                {m.month}: {m.kwh} kWh
-              </span>
+          <h4 className="font-semibold">Consumo mensal identificado (kWh)</h4>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {data.months.map((month, index) => (
+              <label key={`${month.month}-${index}`} className="panel px-2 py-2">
+                {month.month}
+                <input
+                  aria-label={`Consumo de ${month.month}`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={month.kwh}
+                  onChange={(e) => {
+                    const kwh = Number(e.target.value);
+                    setData((current) =>
+                      current
+                        ? {
+                            ...current,
+                            months: current.months.map((item, itemIndex) =>
+                              itemIndex === index ? { ...item, kwh } : item,
+                            ),
+                          }
+                        : current,
+                    );
+                    setSaved(null);
+                  }}
+                />
+              </label>
             ))}
           </div>
           <p className="font-semibold">
-            Soma dos 12 meses: {size.total.toLocaleString("pt-BR")} kWh / 12 = Média de{" "}
-            {size.average} kWh/mês
+            Soma de {data.months.length} meses: {size.total.toLocaleString("pt-BR")} kWh /{" "}
+            {data.months.length} = Média de {size.average} kWh/mês
           </p>
           <div className="detail-info">
             <p>
@@ -227,7 +348,7 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
             </div>
           )}
           <p className="demo-label">
-            Leitura de fatura simulada com dados de exemplo. Confirmar telhado na visita técnica.
+            Leitura feita por IA. Revise os dados e confirme o telhado na visita técnica.
           </p>
         </div>
       )}

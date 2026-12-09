@@ -6,10 +6,11 @@
 - [x] Propostas PDF, kits, equipe e precificação de demonstração
 - [x] Estrutura do banco protegido e perfis pessoais
 - [x] Verificação de telas no computador e celular, testes e lint
+- [x] Leitura real de faturas com IA, revisão dos dados e uso na proposta
 
 ## Ainda não entregue para uso real
 - Persistência comercial e login real: a interface utiliza dados da sessão, sem acesso às tabelas protegidas.
-- IA real e OCR real: sugestões e leitura usam dados demonstrativos.
+- Coach de objeções com IA generativa: as sugestões atuais continuam baseadas em regras.
 - Integrações Evolution API, Google Calendar e imagem de satélite: dependem das contas e credenciais da empresa.
 - Propostas com logo, foto e imagem do layout: o PDF atual inclui texto, dimensionamento e gráfico básico.
 - Regras reais de desconto e visibilidade: controles atuais são de demonstração.

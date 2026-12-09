@@ -1,24 +1,16 @@
 import { jsPDF } from "jspdf";
 import { money } from "./data";
+import type { InvoiceData } from "./invoice";
 
+export type { InvoiceData } from "./invoice";
 export type Kit = { id: string; name: string; power: number; panels: number; price: number };
-export type InvoiceData = {
-  holder: string;
-  street: string;
-  number: string;
-  district: string;
-  city: string;
-  cep: string;
-  utility: string;
-  months: { month: string; kwh: number }[];
-  bill: number;
-};
 export type SmartProposal = {
   id: string;
   leadId: string;
   holder: string;
   address: string;
   average: number;
+  monthCount: number;
   power: number;
   modules: number;
   kitName: string;
@@ -29,40 +21,20 @@ export type SmartProposal = {
   date: string;
 };
 
-const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-const SAMPLE_KWH = [720, 750, 810, 830, 790, 760, 740, 770, 800, 820, 780, 790];
-
-/** Simulated AI reading of the invoice, using the lead's data where available. */
-export function sampleInvoice(
-  name: string,
-  address: string,
-  city: string,
-  bill: number,
-): InvoiceData {
-  const [street = "Rua São João", number = "120"] = address.split(",").map((s) => s.trim());
-  return {
-    holder: name.split(" ").length < 3 ? `${name} Santos` : name,
-    street,
-    number,
-    district: "Centro",
-    city,
-    cep: "89248-000",
-    utility: "Celesc",
-    months: MONTHS.map((month, i) => ({ month, kwh: SAMPLE_KWH[i] ?? 780 })),
-    bill: bill > 0 ? bill : 620,
-  };
-}
-
 export function fullAddress(i: InvoiceData) {
-  return `${i.street}, ${i.number} - ${i.district}, ${i.city} - SC, ${i.cep}`;
+  const street = `${i.street}${i.number ? `, ${i.number}` : ""}`;
+  const districtAndCity = `${i.district ? `${i.district}, ` : ""}${i.city}${i.state ? ` - ${i.state}` : ""}`;
+  return [street, districtAndCity, i.cep].filter(Boolean).join(", ");
 }
 
 /** Mandatory formula: average/110 kWp, round up to 0.5 kWp, 580 W modules, 95% savings. */
 export function sizeSystem(monthsKwh: number[], bill: number, kits: Kit[]) {
   const total = monthsKwh.reduce((s, v) => s + v, 0);
-  const average = Math.round(total / 12);
-  const required = Number((total / 12 / 110).toFixed(2));
-  const power = Math.ceil((total / 12 / 110) * 2) / 2;
+  const monthCount = Math.max(monthsKwh.length, 1);
+  const monthlyAverage = total / monthCount;
+  const average = Math.round(monthlyAverage);
+  const required = Number((monthlyAverage / 110).toFixed(2));
+  const power = Math.ceil((monthlyAverage / 110) * 2) / 2;
   const modules = Math.ceil((power * 1000) / 580);
   const kit = kits.reduce<Kit | undefined>(
     (best, k) => (!best || Math.abs(k.power - power) < Math.abs(best.power - power) ? k : best),
@@ -101,7 +73,7 @@ export function downloadSmartProposal(p: SmartProposal, company = "Solar Energia
   doc.text(p.address, 20, 68);
   doc.line(20, 76, 190, 76);
   const rows = [
-    `Consumo médio: ${p.average} kWh/mês (média dos últimos 12 meses)`,
+    `Consumo médio: ${p.average} kWh/mês (média de ${p.monthCount} meses)`,
     `Kit: ${p.power.toLocaleString("pt-BR")} kWp - ${p.modules} módulos de 580W`,
     `Inversor: ${p.power.toLocaleString("pt-BR")} kW`,
     `Valor: ${money(p.price)} (${p.kitName})`,
@@ -118,6 +90,6 @@ export function downloadSmartProposal(p: SmartProposal, company = "Solar Energia
     doc.rect(28 + (i % cols) * 23, 183 + Math.floor(i / cols) * 22, 20, 18, "F");
   }
   doc.setFontSize(9);
-  doc.text("Valores e leitura da fatura são demonstrativos. Confirmar em visita técnica.", 20, 270);
+  doc.text("Confira os dados extraídos e confirme o telhado em visita técnica.", 20, 270);
   doc.save(`Proposta-Inteligente-${p.holder.replaceAll(" ", "-")}.pdf`);
 }

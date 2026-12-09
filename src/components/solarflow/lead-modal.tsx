@@ -1,29 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  X,
-  FileText,
-  Upload,
-  ShieldCheck,
-  Sun,
-  MessageCircle,
-  Check,
-  CalendarDays,
-} from "lucide-react";
+import { X, FileText, Sun, MessageCircle, Check, CalendarDays } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSolar } from "./store";
 import { stages, sellers, money, calculateSolar, type Lead } from "@/lib/solarflow/data";
 import { downloadProposal } from "@/lib/solarflow/proposal";
-import { formText, canReadInvoice } from "@/lib/solarflow/form";
+import { formText } from "@/lib/solarflow/form";
 import { SmartProposalPanel } from "./smart-proposal";
 export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const { leads, setLeads, kits, setAppointments } = useSolar();
   const [editing, setEditing] = useState(!lead);
-  const [invoice, setInvoice] = useState(false);
-  const [consent, setConsent] = useState(false);
-  const [extracted, setExtracted] = useState(false);
-  const [file, setFile] = useState("");
   const [roof, setRoof] = useState<number[]>([]);
   const [kitId, setKitId] = useState("6");
   const [note, setNote] = useState(lead?.note ?? "");
@@ -55,18 +42,6 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
     );
     toast.success(lead ? "Cliente atualizado" : "Lead cadastrado");
     onClose();
-  }
-  function extract() {
-    if (!canReadInvoice(consent, file)) {
-      toast.error("Selecione a fatura e confirme o consentimento");
-      return;
-    }
-    setExtracted(true);
-    if (current)
-      setLeads((prev) =>
-        prev.map((l) => (l.id === current.id ? { ...l, kwh: 550, bill: 620 } : l)),
-      );
-    toast.success("Leitura demonstrativa concluída. Consumo e conta atualizados.");
   }
   return (
     <div className="modal-backdrop">
@@ -166,10 +141,6 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
                     <MessageCircle />
                     Conversar
                   </Link>
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setInvoice(!invoice)}>
-                  <Upload />
-                  Enviar fatura
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setSchedule(!schedule)}>
                   <CalendarDays />
@@ -296,43 +267,6 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
                 </div>
               </div>
               <SmartProposalPanel lead={current} />
-              {invoice && (
-                <div className="mt-5 border-t border-border pt-5">
-                  <h3 className="section-title">Leitor de fatura • Simulação OCR</h3>
-                  <input
-                    type="file"
-                    accept="image/*,application/pdf"
-                    className="w-full"
-                    onChange={(e) => setFile(e.target.files?.[0]?.name ?? "")}
-                  />
-                  <label className="flex items-center gap-2 my-4">
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={(e) => setConsent(e.target.checked)}
-                    />
-                    Cliente autorizou uso dos dados da fatura para gerar proposta?
-                  </label>
-                  <Button disabled={!canReadInvoice(consent, file)} onClick={extract}>
-                    <Upload />
-                    Extrair dados de exemplo
-                  </Button>
-                  {extracted && (
-                    <div className="hint-banner">
-                      <ShieldCheck />
-                      <div>
-                        <strong>
-                          {current.name} • {current.address}
-                        </strong>
-                        <p className="subtle">UC 123456789 • Celesc • 550 kWh • R$ 620/mês</p>
-                        <p className="subtle">
-                          Arquivo não enviado. Dados fictícios, sem OCR real ou log de acesso.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
               <h3 className="section-title">Visualizar telhado • Layout demonstrativo</h3>
               <div className="roof-canvas">
                 {Array.from({ length: 24 }, (_, i) => (
