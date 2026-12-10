@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ClientOnly } from "@tanstack/react-router";
 import { FileText, Download, MessageCircle, MapPin, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,8 @@ import { extractInvoiceWithAi } from "@/lib/solarflow/invoice.functions";
 import { invoiceFileToBase64 } from "@/lib/solarflow/invoice";
 import { canReadInvoice } from "@/lib/solarflow/form";
 import RoofMap from "./roof-map";
+import { renderRoofImage } from "@/lib/solarflow/roof-image";
+import type { RoofModule } from "@/lib/solarflow/roof-layout";
 
 const STEPS = [
   "IA lendo fatura...",
@@ -34,6 +36,8 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
   const [saved, setSaved] = useState<SmartProposal | null>(null);
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const layoutRef = useRef<RoofModule[]>([]);
 
   const size = data
     ? sizeSystem(
@@ -85,7 +89,7 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
     }
   }
 
-  function generate() {
+  async function generate() {
     if (!data || !size) return;
     if (
       !data.holder ||
@@ -97,6 +101,10 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
       toast.error("Complete titular, endereço, valor da conta e consumos antes de gerar");
       return;
     }
+    setGenerating(true);
+    const roofImage = await renderRoofImage(layoutRef.current).catch(() => null);
+    setGenerating(false);
+    if (!roofImage) toast.warning("Não foi possível capturar a imagem do telhado; o PDF usará o desenho simples.");
     const p: SmartProposal = {
       id: crypto.randomUUID(),
       leadId: lead.id,
@@ -112,6 +120,7 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
       payback: size.payback,
       area: size.area,
       date: "2026-12-09",
+      ...(roofImage ? { roofImage } : {}),
     };
     setProposals((prev) => [p, ...prev]);
     setLeads((prev) =>
@@ -295,7 +304,7 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
             📍 Módulos sobre o telhado (imagem de satélite, escala real)
           </h3>
           <ClientOnly fallback={<div className="smart-map" />}>
-            <RoofMap address={address} modules={size.modules} />
+            <RoofMap address={address} modules={size.modules} onLayoutChange={(layout) => { layoutRef.current = layout; }} />
           </ClientOnly>
           <p className="subtle">
             Orientação ideal: Norte | Inclinação: 18° | Área necessária: {size.area}m²
@@ -323,9 +332,9 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
               </a>
             </Button>
           </div>
-          <Button onClick={generate} disabled={saved !== null}>
+          <Button onClick={() => void generate()} disabled={saved !== null || generating}>
             <FileText />
-            {saved ? "Proposta gerada" : "Gerar proposta final"}
+            {saved ? "Proposta gerada" : generating ? "Capturando imagem do telhado..." : "Gerar proposta final"}
           </Button>
           {saved && (
             <div className="flex flex-wrap gap-2">

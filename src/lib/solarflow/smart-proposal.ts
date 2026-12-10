@@ -19,6 +19,7 @@ export type SmartProposal = {
   payback: number;
   area: number;
   date: string;
+  roofImage?: string;
 };
 
 export function fullAddress(i: InvoiceData) {
@@ -83,11 +84,15 @@ export function downloadSmartProposal(p: SmartProposal, company = "Solar Energia
   ];
   rows.forEach((r, i) => doc.text(r, 20, 90 + i * 10));
   doc.text("Layout dos módulos no telhado", 20, 170);
-  doc.rect(20, 175, 170, 80);
-  const cols = 7;
-  for (let i = 0; i < p.modules; i++) {
-    doc.setFillColor(37, 99, 235);
-    doc.rect(28 + (i % cols) * 23, 183 + Math.floor(i / cols) * 22, 20, 18, "F");
+  if (p.roofImage) {
+    doc.addImage(p.roofImage, "JPEG", 20, 175, 170, 80);
+  } else {
+    doc.rect(20, 175, 170, 80);
+    const cols = 7;
+    for (let i = 0; i < p.modules; i++) {
+      doc.setFillColor(37, 99, 235);
+      doc.rect(28 + (i % cols) * 23, 183 + Math.floor(i / cols) * 22, 20, 18, "F");
+    }
   }
   doc.setFontSize(9);
   doc.text("Confira os dados extraídos e confirme o telhado em visita técnica.", 20, 270);

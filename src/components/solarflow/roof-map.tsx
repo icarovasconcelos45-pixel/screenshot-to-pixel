@@ -3,10 +3,12 @@ import { MODULE_LENGTH, MODULE_WIDTH, alignModules, createRoofLayout, measureDis
   moduleCorners, moduleOffset, moveModule, snapModule, type RoofModule } from "@/lib/solarflow/roof-layout";
 import { RoofTools, type RoofApi, type RoofMode, type RoofSelection } from "./roof-tools";
 
-type Props = { address: string; modules: number };
+type Props = { address: string; modules: number; onLayoutChange?: (layout: RoofModule[]) => void };
 type MapApi = RoofApi & { showGrid: (visible: boolean) => void };
 
-export default function RoofMap({ address, modules }: Props) {
+export default function RoofMap({ address, modules, onLayoutChange }: Props) {
+  const layoutListener = useRef(onLayoutChange);
+  useEffect(() => { layoutListener.current = onLayoutChange; }, [onLayoutChange]);
   const ref = useRef<HTMLDivElement>(null);
   const api = useRef<MapApi | null>(null);
   const [toolsApi, setToolsApi] = useState<RoofApi | null>(null);
@@ -84,6 +86,7 @@ export default function RoofMap({ address, modules }: Props) {
       const syncHistory = () => setHistory({ undo: undo.length > 0, redo: redo.length > 0 });
       const remember = () => { undo = [...undo.slice(-49), layout]; redo = []; syncHistory(); };
       const render = () => {
+        layoutListener.current?.(layout);
         layout.forEach((module, index) => {
           const polygon = polygons[index];
           if (!polygon) return;
