@@ -52,3 +52,4 @@ Common findings:
 - Dynamically load Leaflet inside effects and isolate the map behind ClientOnly, because server rendering cannot evaluate browser-only map APIs.
 - Keep solar calculation and pricing helpers in the shared domain module and cover concrete rules with focused tests.
 - Keep each roof module's position and rotation independent in browser-safe geometry helpers; map zoom must not change its physical dimensions.
+- Keep roof editing tools separate from the map lifecycle, with immutable session history and metric geometry helpers, so grouped edits and undo preserve physical positions.

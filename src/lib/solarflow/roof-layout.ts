@@ -6,6 +6,33 @@ const METERS_PER_DEGREE = 111_320;
 
 export type RoofModule = { lat: number; lng: number; rotation: number };
 
+export function moduleOffset(origin: RoofModule, point: Pick<RoofModule, "lat" | "lng">) {
+  return {
+    east: (point.lng - origin.lng) * METERS_PER_DEGREE * Math.cos((origin.lat * Math.PI) / 180),
+    north: (point.lat - origin.lat) * METERS_PER_DEGREE,
+  };
+}
+
+export function snapModule(origin: RoofModule, module: RoofModule, step: number) {
+  if (step <= 0) return module;
+  const offset = moduleOffset(origin, module);
+  return { ...moveModule(origin, Math.round(offset.east / step) * step,
+    Math.round(offset.north / step) * step), rotation: module.rotation };
+}
+
+export function alignModules(layout: RoofModule[], selected: number[], axis: "east" | "north") {
+  const anchor = layout[selected[0] ?? -1];
+  if (!anchor) return layout;
+  return layout.map((module, index) => selected.includes(index)
+    ? { ...module, ...(axis === "east" ? { lng: anchor.lng } : { lat: anchor.lat }) }
+    : module);
+}
+
+export function measureDistance(origin: RoofModule, point: Pick<RoofModule, "lat" | "lng">) {
+  const { east, north } = moduleOffset(origin, point);
+  return Math.hypot(east, north);
+}
+
 export function moveModule(module: RoofModule, east: number, north: number): RoofModule {
   return {
     ...module,
