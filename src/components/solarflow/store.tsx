@@ -1,6 +1,10 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { initialLeads, initialKits, type Lead } from "@/lib/solarflow/data";
 import type { SmartProposal } from "@/lib/solarflow/smart-proposal";
+import { parseStoredProposalDocuments, type ProposalDocument } from "@/lib/solarflow/proposal-document";
+
+const TEMPLATES_KEY = "solarflow.proposal-templates.v1";
+const DOCUMENTS_KEY = "solarflow.proposal-documents.v1";
 type Appointment = {
   id: string;
   name: string;
@@ -24,13 +28,41 @@ type Store = {
   setAppointments: React.Dispatch<React.SetStateAction<Appointment[]>>;
   messages: Message[];
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  proposalTemplates: ProposalDocument[];
+  proposalDocuments: ProposalDocument[];
+  saveProposalTemplate: (document: ProposalDocument) => boolean;
+  saveProposalDocument: (document: ProposalDocument) => boolean;
 };
+function storeDocuments(key: string, documents: ProposalDocument[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(documents));
+    return true;
+  } catch {
+    return false;
+  }
+}
 const Context = createContext<Store | null>(null);
 export function SolarProvider({ children }: { children: ReactNode }) {
   const [leads, setLeads] = useState(initialLeads);
   const [kits, setKits] = useState(initialKits);
   const [role, setRole] = useState("admin");
   const [proposals, setProposals] = useState<SmartProposal[]>([]);
+  const [proposalTemplates, setProposalTemplates] = useState<ProposalDocument[]>([]);
+  const [proposalDocuments, setProposalDocuments] = useState<ProposalDocument[]>([]);
+  useEffect(() => {
+    setProposalTemplates(parseStoredProposalDocuments(localStorage.getItem(TEMPLATES_KEY)));
+    setProposalDocuments(parseStoredProposalDocuments(localStorage.getItem(DOCUMENTS_KEY)));
+  }, []);
+  function saveProposalTemplate(document: ProposalDocument) {
+    const next = [...proposalTemplates.filter((item) => item.id !== document.id), document];
+    setProposalTemplates(next);
+    return storeDocuments(TEMPLATES_KEY, next);
+  }
+  function saveProposalDocument(document: ProposalDocument) {
+    const next = [...proposalDocuments.filter((item) => item.id !== document.id), document];
+    setProposalDocuments(next);
+    return storeDocuments(DOCUMENTS_KEY, next);
+  }
   const [appointments, setAppointments] = useState<Appointment[]>([
     {
       id: "1",
@@ -89,6 +121,10 @@ export function SolarProvider({ children }: { children: ReactNode }) {
         setAppointments,
         messages,
         setMessages,
+        proposalTemplates,
+        proposalDocuments,
+        saveProposalTemplate,
+        saveProposalDocument,
       }}
     >
       {children}

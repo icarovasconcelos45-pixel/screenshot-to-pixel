@@ -240,8 +240,15 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
                       </option>
                     ))}
                   </select>
+                  <Button className="w-full" asChild>
+                    <Link to="/propostas" search={{ lead: current.id }}>
+                      <FileText />
+                      Criar proposta editável
+                    </Link>
+                  </Button>
                   <Button
-                    className="w-full"
+                    variant="outline"
+                    className="w-full mt-2"
                     onClick={() => {
                       if (kit) {
                         downloadProposal(current, kit, "Moderno", "Solar Energia SC", roof.length);
@@ -250,7 +257,7 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
                     }}
                   >
                     <FileText />
-                    Gerar proposta PDF
+                    Gerar PDF rápido
                   </Button>
                   <Button
                     variant="ghost"

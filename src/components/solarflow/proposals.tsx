@@ -1,192 +1,104 @@
-import { useState } from "react";
-import { Download, Check, Palette, Sun, Save } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, FilePlus2, FileText, Pencil, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Shell, Heading } from "./shell";
 import { useSolar } from "./store";
-import { downloadProposal } from "@/lib/solarflow/proposal";
-import { money } from "@/lib/solarflow/data";
-import { downloadSmartProposal, smartProposalMessage } from "@/lib/solarflow/smart-proposal";
-export function Proposals() {
-  const { leads, kits, role, proposals } = useSolar();
-  const [selected, setSelected] = useState("Moderno");
-  const [leadId, setLeadId] = useState("1");
-  const [company, setCompany] = useState("Solar Energia SC");
-  const [brand, setBrand] = useState(false);
-  const [logo, setLogo] = useState("");
-  return (
-    <Shell>
-      <Heading title="Modelos de proposta" subtitle="A energia da sua marca em cada proposta.">
-        {role === "admin" && (
-          <Button variant="outline" onClick={() => setBrand(!brand)}>
-            <Palette />
-            Identidade da empresa
-          </Button>
-        )}
-      </Heading>
-      <div className="filters">
-        <select
-          aria-label="Cliente da proposta"
-          value={leadId}
-          onChange={(e) => setLeadId(e.target.value)}
-        >
-          {leads.map((l) => (
-            <option value={l.id} key={l.id}>
-              {l.name} • {l.city}
-            </option>
-          ))}
-        </select>
-        <Button
-          onClick={() => {
-            const lead = leads.find((l) => l.id === leadId);
-            const kit = kits.find((k) => k.power >= (lead?.kwh ?? 0) / 130) ?? kits.at(-1);
-            if (lead && kit) {
-              downloadProposal(lead, kit, selected, company);
-              toast.success("PDF gerado com os preços atuais");
-            }
-          }}
-        >
-          <Download />
-          Gerar proposta PDF
-        </Button>
+import { ProposalEditor } from "./proposal-editor";
+import {
+  createBlankDocument,
+  createProposalFromTemplate,
+  type ProposalDocument,
+  type ProposalDocumentUpdater,
+} from "@/lib/solarflow/proposal-document";
+import { downloadProposalDocument } from "@/lib/solarflow/proposal-document-pdf";
+
+export function Proposals({ initialLeadId }: { initialLeadId?: string }) {
+  const { leads, proposalTemplates, proposalDocuments, saveProposalTemplate, saveProposalDocument } = useSolar();
+  const [leadId, setLeadId] = useState(initialLeadId ?? "");
+  const [draft, setDraft] = useState<ProposalDocument | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const openedLead = useRef(false);
+
+  function selectedLeadName() {
+    return leads.find((lead) => lead.id === leadId)?.name ?? "";
+  }
+
+  function newProposal(template?: ProposalDocument) {
+    const proposal = template
+      ? createProposalFromTemplate(template, selectedLeadName())
+      : createBlankDocument("proposal", selectedLeadName());
+    setDraft(proposal);
+  }
+
+  useEffect(() => {
+    if (!initialLeadId || openedLead.current) return;
+    openedLead.current = true;
+    setLeadId(initialLeadId);
+    setDraft(createBlankDocument("proposal", leads.find((lead) => lead.id === initialLeadId)?.name ?? ""));
+  }, [initialLeadId, leads]);
+
+  function updateDraft(updater: ProposalDocumentUpdater) {
+    setDraft((current) => current ? updater(current) : current);
+  }
+
+  function saveTemplate() {
+    if (!draft) return;
+    const template: ProposalDocument = {
+      ...draft,
+      id: draft.kind === "template" ? draft.id : crypto.randomUUID(),
+      kind: "template",
+      updatedAt: new Date().toISOString(),
+    };
+    const persisted = saveProposalTemplate(template);
+    if (draft.kind === "template") setDraft(template);
+    toast[persisted ? "success" : "warning"](persisted ? "Modelo salvo para as próximas propostas" : "Modelo salvo nesta sessão; o armazenamento do navegador está cheio");
+  }
+
+  function saveProposal() {
+    if (!draft) return;
+    const proposal = { ...draft, kind: "proposal" as const, updatedAt: new Date().toISOString() };
+    setDraft(proposal);
+    const persisted = saveProposalDocument(proposal);
+    toast[persisted ? "success" : "warning"](persisted ? "Proposta salva" : "Proposta salva nesta sessão; o armazenamento do navegador está cheio");
+  }
+
+  async function download(document: ProposalDocument) {
+    setDownloading(true);
+    try {
+      await downloadProposalDocument(document);
+      toast.success("PDF com as oito páginas gerado");
+    } catch (error) {
+      console.error(error);
+      toast.error("Não foi possível gerar o PDF");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  if (draft) {
+    return <Shell><ProposalEditor draft={draft} onChange={updateDraft} onClose={() => setDraft(null)} onSaveTemplate={saveTemplate} onGenerate={() => newProposal(draft)} onSaveProposal={saveProposal} onDownload={() => void download(draft)} downloading={downloading} /></Shell>;
+  }
+
+  return <Shell>
+    <Heading title="Propostas" subtitle="Crie modelos e documentos totalmente editáveis, página por página.">
+      <Button onClick={() => setDraft(createBlankDocument("template"))}><FilePlus2 />Novo modelo</Button>
+    </Heading>
+    <section className="proposal-launcher panel">
+      <div><span className="proposal-launcher-icon"><UserRound /></span><div><h2>Nova proposta</h2><p>Escolha um lead para preencher somente o nome. Todos os outros campos começam vazios.</p></div></div>
+      <div className="proposal-launcher-form"><select aria-label="Lead da nova proposta" value={leadId} onChange={(event) => setLeadId(event.target.value)}><option value="">Sem lead — começar em branco</option>{leads.map((lead) => <option value={lead.id} key={lead.id}>{lead.name}</option>)}</select><Button onClick={() => newProposal()}><FileText />Nova proposta em branco</Button></div>
+    </section>
+    <section className="proposal-library-section">
+      <div className="proposal-library-heading"><div><span>MODEL</span><h2>Modelos de proposta</h2></div><p>Use uma estrutura salva sem repetir o trabalho.</p></div>
+      <div className="proposal-library-grid">
+        <article className="proposal-library-card panel"><div className="proposal-library-preview proposal-blank-preview"><span>01</span><i /><i /><i /><strong>8 páginas editáveis</strong></div><div className="proposal-library-info"><h3>Modelo em branco</h3><p>Estrutura completa, sem dados preenchidos.</p><div><Button variant="outline" size="sm" onClick={() => setDraft(createBlankDocument("template"))}><Pencil />Editar modelo</Button><Button size="sm" onClick={() => newProposal(createBlankDocument("template"))}>Gerar Proposta com este Modelo</Button></div></div></article>
+        {proposalTemplates.map((template) => <article className="proposal-library-card panel" key={template.id}><div className="proposal-library-preview">{template.cover.coverImage ? <img src={template.cover.coverImage} alt="Capa do modelo" /> : <span>01</span>}<strong>{template.templateName || "Modelo sem nome"}</strong></div><div className="proposal-library-info"><h3>{template.templateName || "Modelo sem nome"}</h3><p>{template.updatedAt ? `Salvo em ${new Date(template.updatedAt).toLocaleDateString("pt-BR")}` : "Modelo desta sessão"}</p><div><Button variant="outline" size="sm" onClick={() => setDraft(template)}><Pencil />Editar modelo</Button><Button size="sm" onClick={() => newProposal(template)}>Gerar Proposta com este Modelo</Button></div></div></article>)}
       </div>
-      <div className="template-grid">
-        {["Moderno", "Clássico", "Minimalista"].map((t, i) => (
-          <section className={`panel ${selected === t ? "border-primary" : ""}`} key={t}>
-            <div className="template-preview">
-              <div className="paper">
-                <Sun size={23} />
-                <strong className="text-xs">{company}</strong>
-                <span className="text-[8px]">PROPOSTA DE ENERGIA SOLAR</span>
-                <div
-                  className={`paper-block ${i === 1 ? "bg-solar-orange" : i === 2 ? "bg-secondary" : ""}`}
-                />
-                <strong className="text-[11px]">Sua casa. Sua energia.</strong>
-                <div className="paper-line" />
-                <div className="paper-line" />
-                <div className="paper-line" />
-              </div>
-            </div>
-            <div className="template-details">
-              <div className="flex justify-between">
-                <h2>{t}</h2>
-                {selected === t && <Check size={17} className="text-primary" />}
-              </div>
-              <p className="subtle mb-4">
-                {
-                  [
-                    "Visual marcante e foco na economia.",
-                    "Elegância e confiança em cada detalhe.",
-                    "Só o essencial, com clareza.",
-                  ][i]
-                }
-              </p>
-              <Button
-                variant={selected === t ? "default" : "outline"}
-                className="w-full"
-                onClick={() => setSelected(t)}
-              >
-                {selected === t ? "Selecionado" : "Usar modelo"}
-              </Button>
-            </div>
-          </section>
-        ))}
-      </div>
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold mb-3">Propostas geradas</h2>
-        {proposals.length === 0 ? (
-          <p className="subtle">
-            Nenhuma proposta inteligente ainda. Suba uma fatura na ficha do lead.
-          </p>
-        ) : (
-          <div className="grid gap-3">
-            {proposals.map((p) => {
-              const phone = leads.find((l) => l.id === p.leadId)?.phone ?? "";
-              return (
-                <div className="panel flex flex-wrap items-center justify-between gap-3" key={p.id}>
-                  <div className="min-w-0">
-                    <strong>{p.holder}</strong>
-                    <p className="subtle">
-                      {p.power.toLocaleString("pt-BR")} kWp • {p.modules} módulos • {money(p.price)}{" "}
-                      • payback {p.payback} meses
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" asChild>
-                      <a
-                        href={`https://wa.me/${phone.replaceAll(/\D/g, "")}?text=${encodeURIComponent(smartProposalMessage(p))}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        WhatsApp
-                      </a>
-                    </Button>
-                    <Button size="sm" onClick={() => downloadSmartProposal(p, company)}>
-                      <Download />
-                      PDF
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-      {brand && (
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold mb-5">Identidade da empresa</h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              toast.success("Identidade salva nesta sessão");
-            }}
-          >
-            <div className="form-grid">
-              <label>
-                Nome da empresa
-                <input value={company} onChange={(e) => setCompany(e.target.value)} required />
-              </label>
-              <label>
-                CNPJ
-                <input placeholder="00.000.000/0001-00" />
-              </label>
-              <label>
-                Telefone
-                <input placeholder="(47) 99999-9999" />
-              </label>
-              <label>
-                Instagram
-                <input placeholder="@suaempresa" />
-              </label>
-              <label>
-                Cor primária
-                <input type="color" defaultValue="#FFC400" />
-              </label>
-              <label>
-                Cor secundária
-                <input type="color" defaultValue="#FF7A00" />
-              </label>
-              <label>
-                Logo
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setLogo(e.target.files?.[0]?.name ?? "")}
-                />
-                {logo && <span>{logo}</span>}
-              </label>
-            </div>
-            <Button type="submit" className="mt-5">
-              <Save />
-              Salvar identidade
-            </Button>
-          </form>
-        </section>
-      )}
-      <p className="demo-label mt-5">
-        PROPOSTAS DEMONSTRATIVAS • Estimativas não substituem projeto técnico. Logos e fotos ainda
-        não são incorporados ao PDF.
-      </p>
-    </Shell>
-  );
+    </section>
+    <section className="proposal-library-section">
+      <div className="proposal-library-heading"><div><span>DOCUMENTOS</span><h2>Propostas salvas</h2></div><p>Continue a edição ou baixe o documento em PDF.</p></div>
+      {proposalDocuments.length === 0 ? <div className="proposal-empty panel"><FileText /><h3>Nenhuma proposta salva</h3><p>Crie uma proposta em branco ou use um modelo.</p></div> : <div className="proposal-document-list">{proposalDocuments.map((proposal) => <article className="panel" key={proposal.id}><div><FileText /><span><strong>{proposal.cover.clientName || proposal.templateName || "Proposta sem nome"}</strong><small>{proposal.updatedAt ? `Atualizada em ${new Date(proposal.updatedAt).toLocaleString("pt-BR")}` : "Proposta desta sessão"}</small></span></div><div><Button variant="outline" size="sm" onClick={() => setDraft(proposal)}><Pencil />Continuar edição</Button><Button size="sm" onClick={() => void download(proposal)} disabled={downloading}><Download />PDF</Button></div></article>)}</div>}
+    </section>
+    <p className="demo-label mt-5">Os modelos e documentos são guardados neste navegador. Revise todo o conteúdo antes de enviar ao cliente.</p>
+  </Shell>;
 }

@@ -9,10 +9,13 @@
 - [x] Leitura real de faturas com IA, revisão dos dados e uso na proposta
 - [x] Posicionamento e rotação individual dos módulos sobre o telhado, com verificação no computador e celular
 - [x] Editor técnico de telhado: seleção múltipla, coordenadas, grade, alinhamento, régua e histórico
+- [x] Editor de propostas em oito páginas, com todos os textos, números e fotos editáveis
+- [x] Modelos reutilizáveis, criação a partir do lead e PDF das oito páginas
+- [x] Verificar edição, gráficos, upload de fotos, modelos e PDF no computador e celular
 
 ## Ainda não entregue para uso real
 - Persistência comercial e login real: a interface utiliza dados da sessão, sem acesso às tabelas protegidas.
 - Coach de objeções com IA generativa: as sugestões atuais continuam baseadas em regras.
 - Integrações Evolution API, Google Calendar e imagem de satélite: dependem das contas e credenciais da empresa.
-- Propostas com logo, foto e imagem do layout: o PDF atual inclui texto, dimensionamento e gráfico básico.
+- Modelos e propostas editáveis são persistidos no navegador; a sincronização entre dispositivos depende da persistência comercial.
 - Regras reais de desconto e visibilidade: controles atuais são de demonstração.
