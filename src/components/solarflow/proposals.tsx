@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Shell, Heading } from "./shell";
 import { useSolar } from "./store";
 import { ProposalEditor } from "./proposal-editor";
+import { proposalAppearanceStyle } from "./proposal-appearance";
 import {
   createBlankDocument,
   createProposalFromTemplate,
@@ -92,7 +93,7 @@ export function Proposals({ initialLeadId }: { initialLeadId?: string }) {
       <div className="proposal-library-heading"><div><span>MODEL</span><h2>Modelos de proposta</h2></div><p>Use uma estrutura salva sem repetir o trabalho.</p></div>
       <div className="proposal-library-grid">
         <article className="proposal-library-card panel"><div className="proposal-library-preview proposal-blank-preview"><span>01</span><i /><i /><i /><strong>8 páginas editáveis</strong></div><div className="proposal-library-info"><h3>Modelo em branco</h3><p>Estrutura completa, sem dados preenchidos.</p><div><Button variant="outline" size="sm" onClick={() => setDraft(createBlankDocument("template"))}><Pencil />Editar modelo</Button><Button size="sm" onClick={() => newProposal(createBlankDocument("template"))}>Gerar Proposta com este Modelo</Button></div></div></article>
-        {proposalTemplates.map((template) => <article className="proposal-library-card panel" key={template.id}><div className="proposal-library-preview">{template.cover.coverImage ? <img src={template.cover.coverImage} alt="Capa do modelo" /> : <span>01</span>}<strong>{template.templateName || "Modelo sem nome"}</strong></div><div className="proposal-library-info"><h3>{template.templateName || "Modelo sem nome"}</h3><p>{template.updatedAt ? `Salvo em ${new Date(template.updatedAt).toLocaleDateString("pt-BR")}` : "Modelo desta sessão"}</p><div><Button variant="outline" size="sm" onClick={() => setDraft(template)}><Pencil />Editar modelo</Button><Button size="sm" onClick={() => newProposal(template)}>Gerar Proposta com este Modelo</Button></div></div></article>)}
+        {proposalTemplates.map((template) => <article className="proposal-library-card panel" key={template.id}><div className="proposal-library-preview" style={proposalAppearanceStyle(template.appearance)}>{template.cover.coverImage ? <img src={template.cover.coverImage} alt="Capa do modelo" /> : <span>01</span>}<strong>{template.templateName || "Modelo sem nome"}</strong></div><div className="proposal-library-info"><h3>{template.templateName || "Modelo sem nome"}</h3><p>{template.updatedAt ? `Salvo em ${new Date(template.updatedAt).toLocaleDateString("pt-BR")}` : "Modelo desta sessão"}</p><div><Button variant="outline" size="sm" onClick={() => setDraft(template)}><Pencil />Editar modelo</Button><Button size="sm" onClick={() => newProposal(template)}>Gerar Proposta com este Modelo</Button></div></div></article>)}
       </div>
     </section>
     <section className="proposal-library-section">

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createDefaultProposalAppearance, DEFAULT_PROPOSAL_APPEARANCE, proposalAppearanceSchema } from "./proposal-appearance";
 
 const cardSchema = z.object({ id: z.string(), label: z.string(), value: z.string() });
 const rowSchema = z.object({ id: z.string(), label: z.string(), value: z.string() });
@@ -21,6 +22,7 @@ export const proposalDocumentSchema = z.object({
   kind: z.enum(["template", "proposal"]),
   templateName: z.string(),
   updatedAt: z.string(),
+  appearance: proposalAppearanceSchema.default(DEFAULT_PROPOSAL_APPEARANCE),
   cover: z.object({
     coverImage: z.string(),
     logo: z.string(),
@@ -103,6 +105,7 @@ export function createBlankDocument(kind: "template" | "proposal", clientName = 
     kind,
     templateName: "",
     updatedAt: "",
+    appearance: createDefaultProposalAppearance(),
     cover: {
       coverImage: "",
       logo: "",

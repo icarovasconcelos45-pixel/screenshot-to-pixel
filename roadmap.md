@@ -11,6 +11,7 @@
 - [x] Editor técnico de telhado: seleção múltipla, coordenadas, grade, alinhamento, régua e histórico
 - [x] Editor de propostas em oito páginas, com todos os textos, números e fotos editáveis
 - [x] Modelos reutilizáveis, criação a partir do lead e PDF das oito páginas
+- [x] Personalização de fonte, cores e formato por modelo, refletida na prévia e no PDF
 - [x] Verificar edição, gráficos, upload de fotos, modelos e PDF no computador e celular
 
 ## Ainda não entregue para uso real
