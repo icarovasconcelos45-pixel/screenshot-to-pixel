@@ -1,4 +1,5 @@
-import { distance, PANEL_LENGTH, PANEL_WIDTH, panelCorners, panelFits, polygonsTouch, validRoof, type Point, type SolarLayout } from "./layout-builder";
+import { moduleSpec } from "./module-catalog";
+import { distance, panelCorners, panelFits, polygonsTouch, validRoof, type Point, type SolarLayout } from "./layout-builder";
 
 export function dragRectangle(a: Point, b: Point): Point[] {
   return [{ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) }, { x: Math.max(a.x, b.x), y: Math.min(a.y, b.y) }, { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) }, { x: Math.min(a.x, b.x), y: Math.max(a.y, b.y) }];
@@ -14,11 +15,12 @@ export function fillDraggedArea(layout: SolarLayout, a: Point, b: Point): SolarL
   const area = dragRectangle(a, b), angle = roofAngle(layout.roof), local = area.map((p) => rotate(p, -angle));
   const minX = Math.min(...local.map((p) => p.x)), maxX = Math.max(...local.map((p) => p.x));
   const minY = Math.min(...local.map((p) => p.y)), maxY = Math.max(...local.map((p) => p.y));
-  const panels = [...layout.panels], dx = PANEL_WIDTH + layout.spacing, dy = PANEL_LENGTH + layout.spacing;
-  for (let y = Math.ceil((minY + PANEL_LENGTH / 2) / dy) * dy; y <= maxY - PANEL_LENGTH / 2; y += dy) {
-    for (let x = Math.ceil((minX + PANEL_WIDTH / 2) / dx) * dx; x <= maxX - PANEL_WIDTH / 2; x += dx) {
+  const { width, length } = moduleSpec(layout.moduleWatts);
+  const panels = [...layout.panels], dx = width + layout.spacing, dy = length + layout.spacing;
+  for (let y = Math.ceil((minY + length / 2) / dy) * dy; y <= maxY - length / 2; y += dy) {
+    for (let x = Math.ceil((minX + width / 2) / dx) * dx; x <= maxX - width / 2; x += dx) {
       if (panels.length >= 500) return { ...layout, panels };
-      const p = rotate({ x, y }, angle), panel = { ...p, id: crypto.randomUUID(), angle: angle * 180 / Math.PI };
+      const p = rotate({ x, y }, angle), panel = { ...p, id: crypto.randomUUID(), ...(layout.moduleWatts ? { watts: layout.moduleWatts } : {}), angle: angle * 180 / Math.PI };
       if (panelCorners(panel).every((c) => c.x >= Math.min(a.x, b.x) && c.x <= Math.max(a.x, b.x) && c.y >= Math.min(a.y, b.y) && c.y <= Math.max(a.y, b.y)) && panelFits(panel, { ...layout, panels })) panels.push(panel);
     }
   }
@@ -32,8 +34,21 @@ export function addObstacle(layout: SolarLayout, a: Point, b: Point): SolarLayou
 }
 export function panelCellLines(panel: SolarLayout["panels"][number]): Point[][] {
   const angle = panel.angle * Math.PI / 180;
+  const { width, length } = moduleSpec(panel.watts);
   const transform = (x: number, y: number) => { const p = rotate({ x, y }, angle); return { x: p.x + panel.x, y: p.y + panel.y }; };
-  const lines = [ [transform(0, -PANEL_LENGTH / 2), transform(0, PANEL_LENGTH / 2)] ];
-  for (let i = 1; i < 6; i++) lines.push([transform(-PANEL_WIDTH / 2, -PANEL_LENGTH / 2 + i * PANEL_LENGTH / 6), transform(PANEL_WIDTH / 2, -PANEL_LENGTH / 2 + i * PANEL_LENGTH / 6)]);
+  const lines = [ [transform(0, -length / 2), transform(0, length / 2)] ];
+  for (let i = 1; i < 6; i++) lines.push([transform(-width / 2, -length / 2 + i * length / 6), transform(width / 2, -length / 2 + i * length / 6)]);
   return lines;
+}
+export function fillEntireRoof(layout: SolarLayout): SolarLayout {
+  if (!validRoof(layout.roof)) return layout;
+  const xs = layout.roof.map((p) => p.x), ys = layout.roof.map((p) => p.y);
+  return fillDraggedArea(layout, { x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) });
+}
+export function changeModule(layout: SolarLayout, watts: SolarLayout["moduleWatts"]): SolarLayout {
+  const candidates = layout.panels.map((panel) => ({ ...panel, ...(watts ? { watts } : {}) }));
+  const panels: SolarLayout["panels"] = [];
+  const next = { ...layout, ...(watts ? { moduleWatts: watts } : {}), panels };
+  for (const panel of candidates) if (panelFits(panel, next)) panels.push(panel);
+  return next;
 }

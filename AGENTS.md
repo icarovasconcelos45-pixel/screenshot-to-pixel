@@ -56,3 +56,5 @@ Common findings:
 - Keep the roof assembly domain in browser-safe metric helpers and persist private layouts through owner-scoped Lovable Cloud rows; demo lead keys are labels, not database permissions. Why: saved designs must remain private without granting demo CRM roles real access.
 - The schematic roof viewer is built on three.js with the `3d-game` skill; read it before changing rendering or performance. Share one model builder between the live viewer and image capture. Why: avoid mismatched geometry, WebGL leaks and depth flicker.
 - Use the single full-screen roof Designer for every roof layout entry point (lead, invoice proposal, proposals, menu); do not keep a second module editor. Why: a parallel legacy editor hid the redesign from users.
+
+- Load leaflet-rotate only after Leaflet in the client effect; use its coordinate transforms for rotation, not CSS on the map container. Why: keep tiles, roof geometry and pointer hit testing aligned.

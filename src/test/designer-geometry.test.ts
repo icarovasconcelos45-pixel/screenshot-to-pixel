@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createLayout, layoutSchema, panelFits } from "@/lib/solarflow/layout-builder";
-import { addObstacle, fillDraggedArea, panelCellLines } from "@/lib/solarflow/designer-geometry";
+import { createLayout, layoutSchema, panelFits, panelCorners, layoutSummary, layoutToProposal } from "@/lib/solarflow/layout-builder";
+import { addObstacle, fillDraggedArea, panelCellLines, fillEntireRoof, changeModule } from "@/lib/solarflow/designer-geometry";
+import { MODULE_CATALOG, normalizeBearing, bearingDelta } from "@/lib/solarflow/module-catalog";
 function roof() { const layout = createLayout("1", "Rua"); layout.roof = [{ x: -12, y: -10 }, { x: 12, y: -10 }, { x: 12, y: 10 }, { x: -12, y: 10 }]; return layout; }
 describe("Designer direct manipulation", () => {
   it("fills only the dragged area, aligned and without duplicate panels", () => {
@@ -26,4 +27,28 @@ describe("Designer direct manipulation", () => {
     expect(layoutSchema.parse(old).obstacles).toEqual([]);
   });
   it("provides white cell dividers without labels", () => { expect(panelCellLines({ id: "p", x: 0, y: 0, angle: 0 })).toHaveLength(6); });
+});
+describe("module size and map rotation rules", () => {
+  it.each([{ watts: 580, length: 2.278, width: 1.134 }, { watts: 600, length: 2.382, width: 1.134 }, { watts: 620, length: 2.382, width: 1.134 }, { watts: 630, length: 2.465, width: 1.134 }, { watts: 700, length: 2.384, width: 1.303 }])("uses reference dimensions for $watts W", ({ watts, length, width }) => {
+    const spec = MODULE_CATALOG.find((item) => item.watts === watts); expect(spec?.length).toBe(length); expect(spec?.width).toBe(width);
+  });
+  it("changes real geometry, watts and proposal together and keeps obstacles clear", () => {
+    const initial = roof(); const small = fillEntireRoof(changeModule(initial, 580));
+    const large = fillEntireRoof(changeModule(initial, 700));
+    expect(small.panels.length).toBeGreaterThan(large.panels.length);
+    const panel = large.panels[0]; if (!panel) throw new Error("panel expected");
+    const corners = panelCorners({ ...panel, angle: 0 });
+    expect(Math.abs((corners[1]?.x ?? 0) - (corners[0]?.x ?? 0))).toBeCloseTo(1.303);
+    expect(layoutSchema.parse(large).panels[0]?.watts).toBe(700);
+    expect(layoutSchema.parse(large).moduleWatts).toBe(700);
+    expect(layoutSummary(large).power).toBeCloseTo(large.panels.length * 0.7);
+    expect(layoutToProposal(large, "Cliente").engineering.rows[2]?.value).toContain("700 Wp");
+    expect(large.panels.every((p) => panelFits(p, large))).toBe(true);
+    const blocked = addObstacle(large, { x: -5, y: -5 }, { x: 5, y: 5 });
+    expect(fillEntireRoof(blocked).panels.every((p) => panelFits(p, blocked))).toBe(true);
+  });
+  it("rotates a full turn continuously across the angle boundary", () => {
+    expect(normalizeBearing(360)).toBe(0); expect(normalizeBearing(-90)).toBe(270);
+    expect(bearingDelta(179, -179)).toBe(2); expect(bearingDelta(-179, 179)).toBe(-2);
+  });
 });

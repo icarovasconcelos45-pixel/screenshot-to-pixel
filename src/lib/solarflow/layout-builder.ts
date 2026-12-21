@@ -1,3 +1,4 @@
+import { moduleSpec } from "./module-catalog";
 import { z } from "zod";
 import { createBlankDocument, createProposalFromTemplate, type ProposalDocument } from "./proposal-document";
 
@@ -13,7 +14,8 @@ export const layoutSchema = z.object({
   address: z.string().max(300), roof: z.array(pointSchema).max(80),
   ridge: z.array(pointSchema).max(2),
   obstacles: z.array(z.object({ id: z.string(), points: z.array(pointSchema).length(4) })).max(100).default([]),
-  panels: z.array(z.object({ id: z.string(), x: z.number().finite(), y: z.number().finite(), angle: z.number().finite() })).max(500),
+  moduleWatts: z.union([z.literal(580), z.literal(600), z.literal(620), z.literal(630), z.literal(700)]).optional(),
+  panels: z.array(z.object({ watts: z.union([z.literal(580), z.literal(600), z.literal(620), z.literal(630), z.literal(700)]).optional(), id: z.string(), x: z.number().finite(), y: z.number().finite(), angle: z.number().finite() })).max(500),
   spacing: z.number().min(0.05).max(2), horizontal: z.boolean(), height: z.number().min(1).max(12), pitch: z.number().min(0).max(50),
   image2d: z.string().max(2000000), image3d: z.string().max(2000000),
 });
@@ -70,9 +72,10 @@ export function roofPlanes(layout: Pick<SolarLayout, "roof" | "ridge">): Point[]
   if (!a || !b || distance(a, b) < 0.2) return [layout.roof];
   return [clipHalf(layout.roof, a, b, 1), clipHalf(layout.roof, a, b, -1)].filter((p) => p.length >= 3 && polygonArea(p) > 0.1);
 }
-export function panelCorners(panel: Pick<LayoutPanel, "x" | "y" | "angle">): Point[] {
+export function panelCorners(panel: Pick<LayoutPanel, "x" | "y" | "angle" | "watts">): Point[] {
   const angle = panel.angle * Math.PI / 180;
-  return [[-PANEL_WIDTH / 2, -PANEL_LENGTH / 2], [PANEL_WIDTH / 2, -PANEL_LENGTH / 2], [PANEL_WIDTH / 2, PANEL_LENGTH / 2], [-PANEL_WIDTH / 2, PANEL_LENGTH / 2]].map(([x = 0, y = 0]) => ({ x: panel.x + x * Math.cos(angle) - y * Math.sin(angle), y: panel.y + x * Math.sin(angle) + y * Math.cos(angle) }));
+  const { width, length } = moduleSpec(panel.watts);
+  return [[-width / 2, -length / 2], [width / 2, -length / 2], [width / 2, length / 2], [-width / 2, length / 2]].map(([x = 0, y = 0]) => ({ x: panel.x + x * Math.cos(angle) - y * Math.sin(angle), y: panel.y + x * Math.sin(angle) + y * Math.cos(angle) }));
 }
 export function panelsOverlap(a: LayoutPanel, b: LayoutPanel) {
   const ac = panelCorners(a), bc = panelCorners(b);
@@ -96,12 +99,13 @@ export function fillPanels(layout: SolarLayout): LayoutPanel[] {
   if (!validRoof(layout.roof)) return [];
   const panels: LayoutPanel[] = [];
   const angle = layout.horizontal ? 90 : 0;
-  const width = layout.horizontal ? PANEL_LENGTH : PANEL_WIDTH, length = layout.horizontal ? PANEL_WIDTH : PANEL_LENGTH;
+  const spec = moduleSpec(layout.moduleWatts);
+  const width = layout.horizontal ? spec.length : spec.width, length = layout.horizontal ? spec.width : spec.length;
   const minX = Math.min(...layout.roof.map((p) => p.x)), maxX = Math.max(...layout.roof.map((p) => p.x));
   const minY = Math.min(...layout.roof.map((p) => p.y)), maxY = Math.max(...layout.roof.map((p) => p.y));
   for (let y = minY + length / 2 + EDGE_MARGIN; y <= maxY - length / 2 - EDGE_MARGIN; y += length + layout.spacing) {
     for (let x = minX + width / 2 + EDGE_MARGIN; x <= maxX - width / 2 - EDGE_MARGIN; x += width + layout.spacing) {
-      const panel = { id: `panel-${panels.length + 1}`, x, y, angle };
+      const panel = { id: `panel-${panels.length + 1}`, x, y, angle, ...(layout.moduleWatts ? { watts: layout.moduleWatts } : {}) };
       if (panelFits(panel, { ...layout, panels })) panels.push(panel);
       if (panels.length >= 500) return panels;
     }
@@ -109,8 +113,8 @@ export function fillPanels(layout: SolarLayout): LayoutPanel[] {
   return panels;
 }
 export function layoutSummary(layout: SolarLayout) {
-  const area = polygonArea(layout.roof), power = layout.panels.length * PANEL_WATTS / 1000;
-  return { area, usefulArea: Math.max(0, roofPlanes(layout).reduce((sum, p) => { const perimeter = p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return b ? s + distance(a, b) : s; }, 0); return sum + Math.max(0, polygonArea(p) - perimeter * EDGE_MARGIN); }, 0)), power, generation: power * 110, occupied: layout.panels.length * PANEL_WIDTH * PANEL_LENGTH };
+  const area = polygonArea(layout.roof), power = layout.panels.reduce((sum, panel) => sum + moduleSpec(panel.watts).watts, 0) / 1000;
+  return { area, usefulArea: Math.max(0, roofPlanes(layout).reduce((sum, p) => { const perimeter = p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return b ? s + distance(a, b) : s; }, 0); return sum + Math.max(0, polygonArea(p) - perimeter * EDGE_MARGIN); }, 0)), power, generation: power * 110, occupied: layout.panels.reduce((sum, panel) => { const spec = moduleSpec(panel.watts); return sum + spec.width * spec.length; }, 0) };
 }
 export function createLayout(leadKey: string, address: string): SolarLayout {
   return { id: crypto.randomUUID(), leadKey, name: "Layout do telhado", address, updatedAt: "", origin: { lat: -26.3044, lng: -48.8487 }, roof: [], ridge: [], obstacles: [], panels: [], spacing: 0.2, horizontal: false, height: 3, pitch: 20, image2d: "", image3d: "" };
@@ -118,6 +122,7 @@ export function createLayout(leadKey: string, address: string): SolarLayout {
 export function layoutToProposal(layout: SolarLayout, clientName: string, base?: ProposalDocument): ProposalDocument {
   const doc = base?.kind === "template" ? createProposalFromTemplate(base, clientName) : base ?? createBlankDocument("proposal", clientName);
   const summary = layoutSummary(layout);
-  const values = [layout.address, `${roofPlanes(layout).length} águas • ${layout.pitch}°`, `${layout.panels.length} × 620 Wp • 2,38 × 1,13 m`, "", `${summary.power.toFixed(2)} kWp`, `${summary.generation.toFixed(0)} kWh/mês (estimativa)`, `${summary.occupied.toFixed(2)} m² de painéis`];
+  const spec = moduleSpec(layout.moduleWatts);
+  const values = [layout.address, `${roofPlanes(layout).length} águas • ${layout.pitch}°`, `${layout.panels.length} × ${spec.watts} Wp • ${spec.length.toLocaleString("pt-BR")} × ${spec.width.toLocaleString("pt-BR")} m`, "", `${summary.power.toFixed(2)} kWp`, `${summary.generation.toFixed(0)} kWh/mês (estimativa)`, `${summary.occupied.toFixed(2)} m² de painéis`];
   return { ...doc, cover: { ...doc.cover, power: summary.power.toFixed(2) }, engineering: { ...doc.engineering, title: doc.engineering.title || "Engenharia do sistema", layoutImage2d: layout.image2d, layoutImage3d: layout.image3d, rows: doc.engineering.rows.map((r, i) => ({ ...r, value: values[i] || r.value })) } };
 }

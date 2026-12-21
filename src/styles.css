@@ -1406,3 +1406,15 @@ textarea.proposal-editable { field-sizing: content; min-height: 34px; }
   .designer-summary .designer-annual { margin: 12px 0; }
   .designer-annual dd { font-size: 18px; }
 }
+
+.designer-compass { position: absolute; bottom: 25px; left: 20px; z-index: 450; display: flex; align-items: center; gap: 12px; color: #232323; background: #fff; border-radius: 4px; padding: 9px 12px; font-size: 12px; box-shadow: 0 2px 8px #0003; }
+.designer-compass button { cursor: pointer; font-weight: 600; }
+.designer-mode-rotate .designer-map { cursor: grab !important; }
+.designer-mode-rotate .designer-map:active { cursor: grabbing !important; }
+.designer-module-options { display: grid; gap: 8px; margin-bottom: 22px; font-size: 12px; }
+.designer-module-options select { width: 100%; min-height: 34px; border: 1px solid #d8dce0; background: #fff; color: #232323; border-radius: 3px; padding: 4px 8px; }
+.designer-module-options span { color: #616161; }
+.designer-module-options a { color: var(--designer-blue); text-decoration: underline; }
+.designer-module-options small { color: #737373; line-height: 1.4; }
+.designer-module-options button { width: 100%; white-space: normal; font-size: 12px; }
+.designer-summary { max-height: calc(100% - 40px); overflow-y: auto; }

@@ -34,3 +34,10 @@
 - [x] Testes das regras e da tela, lint e verificação
 - [x] Satélite Esri mantido por escolha do usuário após recusar a conexão Google Maps
 - [x] Designer único: substitui o editor antigo na proposta do lead, abre no endereço do cliente e tem entrada no menu
+
+## Rotação, módulos e irradiância
+- [x] Rotação do mapa pelo cursor em 360°
+- [x] Potências 580/600/620/630/700 W com dimensões identificadas
+- [x] Preenchimento geométrico automático do telhado
+- [ ] Irradiância real por água: não realizada porque o usuário recusou enviar coordenadas ao PVGIS; depende de fonte de dados autorizada. Não simular sombras locais.
+- [x] Testes das regras, tela e lint
