@@ -41,3 +41,8 @@
 - [x] Preenchimento geométrico automático do telhado
 - [ ] Irradiância real por água: não realizada porque o usuário recusou enviar coordenadas ao PVGIS; depende de fonte de dados autorizada. Não simular sombras locais.
 - [x] Testes das regras, tela e lint
+
+## Demarcações independentes
+- [x] Preenchimento até o contorno, sem ultrapassar as áreas ou obstáculos
+- [x] Várias áreas sem perder desenhos e placas, com desfazer e imagens completas
+- [x] Testes das regras e do Designer, lint e verificação

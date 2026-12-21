@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createLayout, layoutSchema, panelFits, panelCorners, layoutSummary, layoutToProposal } from "@/lib/solarflow/layout-builder";
-import { addObstacle, fillDraggedArea, panelCellLines, fillEntireRoof, changeModule } from "@/lib/solarflow/designer-geometry";
+import { createLayout, layoutSchema, panelFits, panelCorners, layoutSummary, layoutToProposal, roofAreas } from "@/lib/solarflow/layout-builder";
+import { addObstacle, fillDraggedArea, panelCellLines, fillEntireRoof, changeModule, addRoofArea, removeRoofArea } from "@/lib/solarflow/designer-geometry";
 import { MODULE_CATALOG, normalizeBearing, bearingDelta } from "@/lib/solarflow/module-catalog";
 function roof() { const layout = createLayout("1", "Rua"); layout.roof = [{ x: -12, y: -10 }, { x: 12, y: -10 }, { x: 12, y: 10 }, { x: -12, y: 10 }]; return layout; }
 describe("Designer direct manipulation", () => {
@@ -50,5 +50,51 @@ describe("module size and map rotation rules", () => {
   it("rotates a full turn continuously across the angle boundary", () => {
     expect(normalizeBearing(360)).toBe(0); expect(normalizeBearing(-90)).toBe(270);
     expect(bearingDelta(179, -179)).toBe(2); expect(bearingDelta(-179, 179)).toBe(-2);
+  });
+});
+
+describe("independent roof demarcations", () => {
+  it("uses the exact perimeter with no setback and never extends a panel beyond it", () => {
+    const layout = createLayout("1", "Rua");
+    layout.roof = [{ x: 0, y: 0 }, { x: 2.46, y: 0 }, { x: 2.46, y: 2.38 }, { x: 0, y: 2.38 }];
+    const filled = fillEntireRoof(layout);
+    expect(filled.panels).toHaveLength(2);
+    const corners = filled.panels.flatMap(panelCorners);
+    expect(Math.min(...corners.map((p) => p.x))).toBeCloseTo(0);
+    expect(Math.max(...corners.map((p) => p.x))).toBeCloseTo(2.46);
+    expect(Math.min(...corners.map((p) => p.y))).toBeCloseTo(0);
+    expect(Math.max(...corners.map((p) => p.y))).toBeCloseTo(2.38);
+    const first = filled.panels[0]; if (!first) throw new Error("panel expected");
+    expect(panelFits({ ...first, x: first.x - 0.001 }, filled)).toBe(false);
+    expect(fillDraggedArea(layout, { x: 0, y: 0 }, { x: 2.46, y: 2.38 }).panels).toHaveLength(2);
+  });
+  it("keeps earlier triangles and panels when drawing and filling another area", () => {
+    const first = [{ x: 0, y: 0 }, { x: 12, y: 0 }, { x: 0, y: 10 }];
+    const second = [{ x: 20, y: 0 }, { x: 32, y: 0 }, { x: 20, y: 10 }];
+    const initial = fillEntireRoof(addRoofArea(createLayout("1", "Rua"), first));
+    expect(initial.panels.length).toBeGreaterThan(0);
+    const added = addRoofArea(initial, second);
+    expect(added.roof).toEqual(first); expect(added.additionalRoofs).toEqual([second]);
+    expect(added.panels).toEqual(initial.panels);
+    const filled = fillEntireRoof(added);
+    expect(filled.panels.length).toBeGreaterThan(initial.panels.length);
+    expect(filled.panels.slice(0, initial.panels.length)).toEqual(initial.panels);
+    expect(filled.panels.every((panel) => panelFits(panel, filled))).toBe(true);
+    expect(layoutSummary(filled).area).toBe(120);
+    expect(layoutToProposal(filled, "Cliente").engineering.rows[1]?.value).toContain("2 águas");
+    const restored = layoutSchema.parse(JSON.parse(JSON.stringify(filled)));
+    expect(roofAreas(restored)).toEqual([first, second]); expect(restored.panels).toEqual(filled.panels);
+    expect(addRoofArea(filled, [{ x: 0, y: 0 }, { x: 1, y: 1 }])).toBe(filled);
+    const removed = removeRoofArea(filled, 1);
+    expect(removed.roof).toEqual(first); expect(removed.additionalRoofs).toEqual([]);
+    expect(removed.panels).toEqual(initial.panels);
+    const onlySecond = removeRoofArea(filled, 0);
+    expect(roofAreas(onlySecond)).toEqual([second]);
+    expect(onlySecond.panels.length).toBeGreaterThan(0);
+    expect(onlySecond.panels.every((panel) => panelFits(panel, onlySecond))).toBe(true);
+  });
+  it("keeps older saved layouts compatible without additional areas", () => {
+    const { additionalRoofs: _areas, ...old } = roof();
+    expect(layoutSchema.parse(old).additionalRoofs).toEqual([]);
   });
 });

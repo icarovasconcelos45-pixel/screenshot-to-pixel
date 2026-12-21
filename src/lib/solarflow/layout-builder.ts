@@ -5,7 +5,7 @@ import { createBlankDocument, createProposalFromTemplate, type ProposalDocument 
 export const PANEL_WIDTH = 1.13;
 export const PANEL_LENGTH = 2.38;
 export const PANEL_WATTS = 620;
-export const EDGE_MARGIN = 0.3;
+export const EDGE_MARGIN = 0;
 export type Point = { x: number; y: number };
 const pointSchema = z.object({ x: z.number().finite().min(-200).max(200), y: z.number().finite().min(-200).max(200) });
 export const layoutSchema = z.object({
@@ -13,6 +13,7 @@ export const layoutSchema = z.object({
   origin: z.object({ lat: z.number().min(-80).max(80), lng: z.number().min(-180).max(180) }),
   address: z.string().max(300), roof: z.array(pointSchema).max(80),
   ridge: z.array(pointSchema).max(2),
+  additionalRoofs: z.array(z.array(pointSchema).min(3).max(80)).max(79).default([]),
   obstacles: z.array(z.object({ id: z.string(), points: z.array(pointSchema).length(4) })).max(100).default([]),
   moduleWatts: z.union([z.literal(580), z.literal(600), z.literal(620), z.literal(630), z.literal(700)]).optional(),
   panels: z.array(z.object({ watts: z.union([z.literal(580), z.literal(600), z.literal(620), z.literal(630), z.literal(700)]).optional(), id: z.string(), x: z.number().finite(), y: z.number().finite(), angle: z.number().finite() })).max(500),
@@ -67,10 +68,13 @@ function clipHalf(roof: Point[], a: Point, b: Point, sign: number) {
   });
   return output;
 }
-export function roofPlanes(layout: Pick<SolarLayout, "roof" | "ridge">): Point[][] {
+export function roofAreas(layout: Pick<SolarLayout, "roof"> & Partial<Pick<SolarLayout, "additionalRoofs">>): Point[][] {
+  return [layout.roof, ...(layout.additionalRoofs ?? [])].filter((roof) => validRoof(roof));
+}
+export function roofPlanes(layout: Pick<SolarLayout, "roof" | "ridge"> & Partial<Pick<SolarLayout, "additionalRoofs">>): Point[][] {
   const [a, b] = layout.ridge;
-  if (!a || !b || distance(a, b) < 0.2) return [layout.roof];
-  return [clipHalf(layout.roof, a, b, 1), clipHalf(layout.roof, a, b, -1)].filter((p) => p.length >= 3 && polygonArea(p) > 0.1);
+  if (!a || !b || distance(a, b) < 0.2) return roofAreas(layout);
+  return [clipHalf(layout.roof, a, b, 1), clipHalf(layout.roof, a, b, -1), ...(layout.additionalRoofs ?? [])].filter((p) => p.length >= 3 && polygonArea(p) > 0.1);
 }
 export function panelCorners(panel: Pick<LayoutPanel, "x" | "y" | "angle" | "watts">): Point[] {
   const angle = panel.angle * Math.PI / 180;
@@ -87,22 +91,23 @@ export function panelsOverlap(a: LayoutPanel, b: LayoutPanel) {
     return Math.max(...ap) > Math.min(...bp) + 1e-6 && Math.max(...bp) > Math.min(...ap) + 1e-6;
   });
 }
-export function panelFits(panel: LayoutPanel, layout: Pick<SolarLayout, "roof" | "ridge" | "panels"> & Partial<Pick<SolarLayout, "obstacles">>) {
+export function panelFits(panel: LayoutPanel, layout: Pick<SolarLayout, "roof" | "ridge" | "panels"> & Partial<Pick<SolarLayout, "obstacles" | "additionalRoofs">>) {
   const corners = panelCorners(panel);
-  const planeFits = roofPlanes(layout).some((plane) => corners.every((p) => pointInPolygon(p, plane) && plane.every((a, i) => { const b = plane[(i + 1) % plane.length]; return b && segmentDistance(p, a, b) >= EDGE_MARGIN - 1e-6; })) && !corners.some((p, i) => { const q = corners[(i + 1) % 4]; return q && plane.some((a, j) => { const b = plane[(j + 1) % plane.length]; return b && intersects(p, q, a, b); }); }));
+  const planeFits = roofPlanes(layout).some((plane) => corners.every((p) => (pointInPolygon(p, plane) || plane.some((a, i) => segmentDistance(p, a, plane[(i + 1) % plane.length] ?? a) <= 1e-7)) && plane.every((a, i) => { const b = plane[(i + 1) % plane.length]; return b && segmentDistance(p, a, b) >= EDGE_MARGIN - 1e-6; })) && !corners.some((p, i) => { const q = corners[(i + 1) % 4]; return q && plane.some((a, j) => { const b = plane[(j + 1) % plane.length]; return b && intersects(p, q, a, b); }); }));
   return planeFits && !layout.panels.some((other) => other.id !== panel.id && panelsOverlap(panel, other)) && !(layout.obstacles ?? []).some((obstacle) => polygonsTouch(corners, obstacle.points));
 }
 export function polygonsTouch(a: Point[], b: Point[]) {
   return a.some((p) => pointInPolygon(p, b) || b.some((q, i) => segmentDistance(p, q, b[(i + 1) % b.length] ?? q) < 1e-6)) || b.some((p) => pointInPolygon(p, a)) || a.some((p, i) => b.some((q, j) => intersects(p, a[(i + 1) % a.length] ?? p, q, b[(j + 1) % b.length] ?? q)));
 }
 export function fillPanels(layout: SolarLayout): LayoutPanel[] {
-  if (!validRoof(layout.roof)) return [];
+  if (!roofAreas(layout).length) return [];
   const panels: LayoutPanel[] = [];
   const angle = layout.horizontal ? 90 : 0;
   const spec = moduleSpec(layout.moduleWatts);
   const width = layout.horizontal ? spec.length : spec.width, length = layout.horizontal ? spec.width : spec.length;
-  const minX = Math.min(...layout.roof.map((p) => p.x)), maxX = Math.max(...layout.roof.map((p) => p.x));
-  const minY = Math.min(...layout.roof.map((p) => p.y)), maxY = Math.max(...layout.roof.map((p) => p.y));
+  for (const plane of roofPlanes(layout)) {
+  const minX = Math.min(...plane.map((p) => p.x)), maxX = Math.max(...plane.map((p) => p.x));
+  const minY = Math.min(...plane.map((p) => p.y)), maxY = Math.max(...plane.map((p) => p.y));
   for (let y = minY + length / 2 + EDGE_MARGIN; y <= maxY - length / 2 - EDGE_MARGIN; y += length + layout.spacing) {
     for (let x = minX + width / 2 + EDGE_MARGIN; x <= maxX - width / 2 - EDGE_MARGIN; x += width + layout.spacing) {
       const panel = { id: `panel-${panels.length + 1}`, x, y, angle, ...(layout.moduleWatts ? { watts: layout.moduleWatts } : {}) };
@@ -110,14 +115,15 @@ export function fillPanels(layout: SolarLayout): LayoutPanel[] {
       if (panels.length >= 500) return panels;
     }
   }
+  }
   return panels;
 }
 export function layoutSummary(layout: SolarLayout) {
-  const area = polygonArea(layout.roof), power = layout.panels.reduce((sum, panel) => sum + moduleSpec(panel.watts).watts, 0) / 1000;
+  const area = roofAreas(layout).reduce((sum, roof) => sum + polygonArea(roof), 0), power = layout.panels.reduce((sum, panel) => sum + moduleSpec(panel.watts).watts, 0) / 1000;
   return { area, usefulArea: Math.max(0, roofPlanes(layout).reduce((sum, p) => { const perimeter = p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return b ? s + distance(a, b) : s; }, 0); return sum + Math.max(0, polygonArea(p) - perimeter * EDGE_MARGIN); }, 0)), power, generation: power * 110, occupied: layout.panels.reduce((sum, panel) => { const spec = moduleSpec(panel.watts); return sum + spec.width * spec.length; }, 0) };
 }
 export function createLayout(leadKey: string, address: string): SolarLayout {
-  return { id: crypto.randomUUID(), leadKey, name: "Layout do telhado", address, updatedAt: "", origin: { lat: -26.3044, lng: -48.8487 }, roof: [], ridge: [], obstacles: [], panels: [], spacing: 0.2, horizontal: false, height: 3, pitch: 20, image2d: "", image3d: "" };
+  return { id: crypto.randomUUID(), leadKey, name: "Layout do telhado", address, updatedAt: "", origin: { lat: -26.3044, lng: -48.8487 }, roof: [], ridge: [], additionalRoofs: [], obstacles: [], panels: [], spacing: 0.2, horizontal: false, height: 3, pitch: 20, image2d: "", image3d: "" };
 }
 export function layoutToProposal(layout: SolarLayout, clientName: string, base?: ProposalDocument): ProposalDocument {
   const doc = base?.kind === "template" ? createProposalFromTemplate(base, clientName) : base ?? createBlankDocument("proposal", clientName);
