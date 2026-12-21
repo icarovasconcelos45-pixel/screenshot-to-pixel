@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, Download, FilePlus2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ProposalDocument, ProposalDocumentUpdater } from "@/lib/solarflow/proposal-document";
@@ -6,6 +6,7 @@ import { PROPOSAL_PAGES, ProposalPage } from "./proposal-pages";
 import { ProposalAppearanceEditor, proposalAppearanceStyle } from "./proposal-appearance";
 
 type Props = {
+  layoutAction?: ReactNode;
   draft: ProposalDocument;
   onChange: (updater: ProposalDocumentUpdater) => void;
   onClose: () => void;
@@ -16,7 +17,7 @@ type Props = {
   downloading: boolean;
 };
 
-export function ProposalEditor({ draft, onChange, onClose, onSaveTemplate, onGenerate, onSaveProposal, onDownload, downloading }: Props) {
+export function ProposalEditor({ draft, onChange, onClose, onSaveTemplate, onGenerate, onSaveProposal, onDownload, downloading, layoutAction }: Props) {
   const [page, setPage] = useState(0);
   useEffect(() => setPage(0), [draft.id]);
   return <div className="proposal-builder">
@@ -26,6 +27,7 @@ export function ProposalEditor({ draft, onChange, onClose, onSaveTemplate, onGen
       <span className="proposal-editing-badge"><i />Modo de edição</span>
     </div>
     <div className="proposal-builder-actions">
+      {layoutAction}
       <Button variant="outline" onClick={onSaveTemplate}><Save />Salvar Modelo</Button>
       <Button variant="outline" onClick={onGenerate}><FilePlus2 />Gerar Proposta com este Modelo</Button>
       {draft.kind === "proposal" && <><Button onClick={onSaveProposal}><Save />Salvar proposta</Button><Button className="proposal-download-button" onClick={onDownload} disabled={downloading}><Download />{downloading ? "Montando PDF..." : "Baixar PDF"}</Button></>}

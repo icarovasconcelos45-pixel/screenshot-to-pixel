@@ -75,12 +75,12 @@ export function panelCorners(panel: Pick<LayoutPanel, "x" | "y" | "angle">): Poi
 }
 export function panelsOverlap(a: LayoutPanel, b: LayoutPanel) {
   const ac = panelCorners(a), bc = panelCorners(b);
-  return [...ac, ...bc].every((p, i, all) => {
+  return [...ac, ...bc].every((p, i) => {
     const group = i < 4 ? ac : bc;
     const q = group[(i + 1) % 4]; if (!q) return true;
     const axis = { x: -(q.y - p.y), y: q.x - p.x };
     const ap = ac.map((v) => v.x * axis.x + v.y * axis.y), bp = bc.map((v) => v.x * axis.x + v.y * axis.y);
-    return Math.max(...ap) > Math.min(...bp) + 1e-6 && Math.max(...bp) > Math.min(...ap) + 1e-6 && all.length > 0;
+    return Math.max(...ap) > Math.min(...bp) + 1e-6 && Math.max(...bp) > Math.min(...ap) + 1e-6;
   });
 }
 export function panelFits(panel: LayoutPanel, layout: Pick<SolarLayout, "roof" | "ridge" | "panels">) {

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { panelCorners, roofPlanes, segmentDistance, type Point, type SolarLayout } from "./layout-builder";
+const material = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, side: THREE.DoubleSide });
 export function buildRoofScene(layout: SolarLayout) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color("#d9e6e1"); scene.fog = new THREE.Fog("#d9e6e1", 70, 160);
   const xs = layout.roof.map((p) => p.x), ys = layout.roof.map((p) => p.y);
@@ -9,7 +10,6 @@ export function buildRoofScene(layout: SolarLayout) {
   const maxDistance = a && b ? Math.max(...layout.roof.map((p) => segmentDistance(p, a, b))) : 0;
   const elevation = (p: Point) => layout.height + (a && b ? Math.max(0, maxDistance - segmentDistance(p, a, b)) * Math.tan(layout.pitch * Math.PI / 180) : 0);
   const vector = (p: Point, y: number) => new THREE.Vector3(p.x - cx, y, -(p.y - cy));
-  const material = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, side: THREE.DoubleSide });
   const wall = material("#e2e5e3"), roofMaterial = material("#ffffff"), panelMaterial = material("#174d89");
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(span * 6, span * 6), material("#274635")); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const shape = new THREE.Shape(); layout.roof.forEach((p, i) => { if (i === 0) shape.moveTo(p.x - cx, p.y - cy); else shape.lineTo(p.x - cx, p.y - cy); }); shape.closePath();

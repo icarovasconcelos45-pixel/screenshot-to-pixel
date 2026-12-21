@@ -1,3 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { SolarLayout } from "@/lib/solarflow/layout-builder";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { initialLeads, initialKits, type Lead } from "@/lib/solarflow/data";
 import type { SmartProposal } from "@/lib/solarflow/smart-proposal";
@@ -16,6 +19,9 @@ type Appointment = {
 };
 type Message = { id: string; leadId: string; text: string; incoming: boolean };
 type Store = {
+  accountId: string | null;
+  layoutDraft: SolarLayout | null;
+  setLayoutDraft: React.Dispatch<React.SetStateAction<SolarLayout | null>>;
   proposals: SmartProposal[];
   setProposals: React.Dispatch<React.SetStateAction<SmartProposal[]>>;
   leads: Lead[];
@@ -43,6 +49,17 @@ function storeDocuments(key: string, documents: ProposalDocument[]) {
 }
 const Context = createContext<Store | null>(null);
 export function SolarProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [layoutDraft, setLayoutDraft] = useState<SolarLayout | null>(null);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== "INITIAL_SESSION" && event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      setAccountId(session?.user.id ?? null);
+      if (event === "SIGNED_OUT") { setLayoutDraft(null); queryClient.clear(); }
+    });
+    return () => data.subscription.unsubscribe();
+  }, [queryClient]);
   const [leads, setLeads] = useState(initialLeads);
   const [kits, setKits] = useState(initialKits);
   const [role, setRole] = useState("admin");
@@ -109,6 +126,9 @@ export function SolarProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        accountId,
+        layoutDraft,
+        setLayoutDraft,
         leads,
         setLeads,
         proposals,

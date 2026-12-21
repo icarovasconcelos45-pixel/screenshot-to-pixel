@@ -211,19 +211,26 @@ async function aboutPage(doc: jsPDF, theme: PdfTheme, proposal: ProposalDocument
   footer(doc, theme, 2);
 }
 
-function engineeringPage(doc: jsPDF, theme: PdfTheme, proposal: ProposalDocument) {
+async function engineeringPage(doc: jsPDF, theme: PdfTheme, proposal: ProposalDocument) {
   pageHeading(doc, theme, 3, "ENGENHARIA", proposal.engineering.title);
+  const hasLayout = Boolean(proposal.engineering.layoutImage2d || proposal.engineering.layoutImage3d);
   proposal.engineering.rows.slice(0, 12).forEach((row, index) => {
-    const y = 54 + index * 10;
+    const y = 54 + index * (hasLayout ? 6 : 10);
     doc.setFillColor(...(index % 2 === 0 ? theme.soft : theme.paper));
-    doc.rect(18, y - 6, 174, 10, "F");
+    doc.rect(18, y - (hasLayout ? 4 : 6), 174, hasLayout ? 6 : 10, "F");
     write(doc, theme, valueOr(row.label, "[LABEL]"), 22, y, 70, 8, theme.muted, "bold");
     write(doc, theme, valueOr(row.value, "[VALOR]"), 96, y, 91, 9, theme.secondary);
   });
-  write(doc, theme, "GARANTIAS", 18, 187, 174, 9, theme.primary, "bold");
+  if (hasLayout) {
+    await imageBox(doc, theme, proposal.engineering.layoutImage2d, 18, 132, 85, 51, "LAYOUT 2D");
+    await imageBox(doc, theme, proposal.engineering.layoutImage3d, 107, 132, 85, 51, "LAYOUT 3D");
+    write(doc, theme, "LAYOUT 2D", 18, 188, 85, 7, theme.muted);
+    write(doc, theme, "LAYOUT 3D • MODELO ESQUEMÁTICO", 107, 188, 85, 7, theme.muted);
+  }
+  write(doc, theme, "GARANTIAS", 18, hasLayout ? 203 : 187, 174, 9, theme.primary, "bold");
   proposal.engineering.warranties.forEach((warranty, index) => {
     const x = 18 + (index % 2) * 89;
-    const y = 197 + Math.floor(index / 2) * 31;
+    const y = (hasLayout ? 211 : 197) + Math.floor(index / 2) * 31;
     doc.setFillColor(...theme.soft);
     box(doc, theme, x, y, 85, 26, "F");
     write(doc, theme, valueOr(warranty.title, "[TÍTULO GARANTIA]"), x + 4, y + 9, 77, 8, theme.secondary, "bold");
@@ -318,7 +325,7 @@ export async function downloadProposalDocument(proposal: ProposalDocument) {
   setupPage(doc, theme);
   await coverPage(doc, theme, proposal);
   nextPage(); await aboutPage(doc, theme, proposal);
-  nextPage(); engineeringPage(doc, theme, proposal);
+  nextPage(); await engineeringPage(doc, theme, proposal);
   nextPage(); performancePage(doc, theme, proposal);
   nextPage(); financialPage(doc, theme, proposal);
   nextPage(); investmentPage(doc, theme, proposal);

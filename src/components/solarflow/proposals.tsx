@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Shell, Heading } from "./shell";
 import { useSolar } from "./store";
+import { LayoutLauncher } from "./layout-builder";
 import { ProposalEditor } from "./proposal-editor";
 import { proposalAppearanceStyle } from "./proposal-appearance";
 import {
@@ -14,12 +15,18 @@ import {
 } from "@/lib/solarflow/proposal-document";
 import { downloadProposalDocument } from "@/lib/solarflow/proposal-document-pdf";
 
-export function Proposals({ initialLeadId }: { initialLeadId?: string }) {
+export function Proposals({ initialLeadId, initialDocumentId }: { initialLeadId?: string; initialDocumentId?: string }) {
   const { leads, proposalTemplates, proposalDocuments, saveProposalTemplate, saveProposalDocument } = useSolar();
   const [leadId, setLeadId] = useState(initialLeadId ?? "");
   const [draft, setDraft] = useState<ProposalDocument | null>(null);
   const [downloading, setDownloading] = useState(false);
   const openedLead = useRef(false);
+  const openedDocument = useRef("");
+  useEffect(() => {
+    if (!initialDocumentId || openedDocument.current === initialDocumentId) return;
+    const document = proposalDocuments.find((item) => item.id === initialDocumentId);
+    if (document) { setDraft(document); openedDocument.current = initialDocumentId; }
+  }, [initialDocumentId, proposalDocuments]);
 
   function selectedLeadName() {
     return leads.find((lead) => lead.id === leadId)?.name ?? "";
@@ -78,7 +85,7 @@ export function Proposals({ initialLeadId }: { initialLeadId?: string }) {
   }
 
   if (draft) {
-    return <Shell><ProposalEditor draft={draft} onChange={updateDraft} onClose={() => setDraft(null)} onSaveTemplate={saveTemplate} onGenerate={() => newProposal(draft)} onSaveProposal={saveProposal} onDownload={() => void download(draft)} downloading={downloading} /></Shell>;
+    return <Shell><ProposalEditor draft={draft} onChange={updateDraft} onClose={() => setDraft(null)} onSaveTemplate={saveTemplate} onGenerate={() => newProposal(draft)} onSaveProposal={saveProposal} onDownload={() => void download(draft)} downloading={downloading} layoutAction={<LayoutLauncher leadKey={leadId || `proposal:${draft.id}`} address={leads.find((item) => item.id === leadId)?.address ?? ""} clientName={draft.cover.clientName} base={draft} onProposal={setDraft} />} /></Shell>;
   }
 
   return <Shell>
@@ -87,7 +94,7 @@ export function Proposals({ initialLeadId }: { initialLeadId?: string }) {
     </Heading>
     <section className="proposal-launcher panel">
       <div><span className="proposal-launcher-icon"><UserRound /></span><div><h2>Nova proposta</h2><p>Escolha um lead para preencher somente o nome. Todos os outros campos começam vazios.</p></div></div>
-      <div className="proposal-launcher-form"><select aria-label="Lead da nova proposta" value={leadId} onChange={(event) => setLeadId(event.target.value)}><option value="">Sem lead — começar em branco</option>{leads.map((lead) => <option value={lead.id} key={lead.id}>{lead.name}</option>)}</select><Button onClick={() => newProposal()}><FileText />Nova proposta em branco</Button></div>
+      <div className="proposal-launcher-form"><select aria-label="Lead da nova proposta" value={leadId} onChange={(event) => setLeadId(event.target.value)}><option value="">Sem lead — começar em branco</option>{leads.map((lead) => <option value={lead.id} key={lead.id}>{lead.name}</option>)}</select><Button onClick={() => newProposal()}><FileText />Nova proposta em branco</Button><LayoutLauncher leadKey={leadId || "sem-lead"} address={leads.find((item) => item.id === leadId)?.address ?? ""} clientName={selectedLeadName()} /></div>
     </section>
     <section className="proposal-library-section">
       <div className="proposal-library-heading"><div><span>MODEL</span><h2>Modelos de proposta</h2></div><p>Use uma estrutura salva sem repetir o trabalho.</p></div>

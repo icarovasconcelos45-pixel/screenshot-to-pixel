@@ -7,6 +7,7 @@ import { useSolar } from "./store";
 import { stages, sellers, money, calculateSolar, type Lead } from "@/lib/solarflow/data";
 import { downloadProposal } from "@/lib/solarflow/proposal";
 import { formText } from "@/lib/solarflow/form";
+import { LayoutLauncher } from "./layout-builder";
 import { SmartProposalPanel } from "./smart-proposal";
 export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const { leads, setLeads, kits, setAppointments } = useSolar();
@@ -273,6 +274,7 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
                   </Button>
                 </div>
               </div>
+              <div className="mt-5 mb-4"><LayoutLauncher leadKey={current.id} address={`${current.address}, ${current.city}, SC`} clientName={current.name} /></div>
               <SmartProposalPanel lead={current} />
               <h3 className="section-title">Visualizar telhado • Layout demonstrativo</h3>
               <div className="roof-canvas">

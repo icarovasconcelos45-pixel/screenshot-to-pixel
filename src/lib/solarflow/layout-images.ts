@@ -2,7 +2,7 @@ import { panelCorners, roofPlanes, toGeo, type SolarLayout } from "./layout-buil
 const SIZE = 256 * 2 ** 19;
 function project(lat: number, lng: number) { const sin = Math.sin(lat * Math.PI / 180); return { x: (lng + 180) / 360 * SIZE, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * SIZE }; }
 async function tile(x: number, y: number) {
-  return new Promise<HTMLImageElement | null>((resolve) => { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/${y}/${x}`; });
+  return new Promise<HTMLImageElement | null>((resolve) => { const img = new Image(); img.crossOrigin = "anonymous"; img.addEventListener("load", () => resolve(img), { once: true }); img.addEventListener("error", () => resolve(null), { once: true }); img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/${y}/${x}`; });
 }
 /** Same framing for AI ridge detection and proposal export. */
 export async function captureLayout2d(layout: SolarLayout, drawPanels = true) {

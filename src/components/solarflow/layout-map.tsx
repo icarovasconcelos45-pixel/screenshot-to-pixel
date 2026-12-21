@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
-import { distance, panelCorners, panelFits, roofPlanes, toGeo, toLocal, validRoof, type Point, type SolarLayout } from "@/lib/solarflow/layout-builder";
+import { distance, panelCorners, panelFits, roofPlanes, toGeo, toLocal, validRoof, type SolarLayout } from "@/lib/solarflow/layout-builder";
 export type LayoutMode = "draw" | "edit" | "divide" | "panels";
 type Props = { layout: SolarLayout; mode: LayoutMode; selected: string; onChange: (layout: SolarLayout) => void; onSelect: (id: string) => void; onWarning: (message: string) => void };
 export function LayoutMap(props: Props) {
@@ -58,6 +58,6 @@ export function LayoutMap(props: Props) {
         marker.on("dragend", () => { const data = latest.current, p = marker.getLatLng(); const changed = { ...panel, ...toLocal(data.layout.origin, p.lat, p.lng) }; if (!panelFits(changed, data.layout)) { data.onWarning("O painel precisa ficar dentro de uma água, sem tocar bordas ou outros painéis."); marker.setLatLng(toGeo(data.layout.origin, panel)); return; } data.onChange({ ...data.layout, panels: data.layout.panels.map((v) => v.id === panel.id ? changed : v) }); });
       }
     });
-  }, [props.layout, props.mode, props.selected, ready]);
+  }, [props, ready]);
   return <div className="layout-map" ref={host} role="application" aria-label="Mapa de montagem do telhado" data-map-ready={ready ? "true" : undefined} />;
 }
