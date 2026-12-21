@@ -14,6 +14,12 @@
 - [x] Personalização de fonte, cores e formato por modelo, refletida na prévia e no PDF
 - [x] Verificar edição, gráficos, upload de fotos, modelos e PDF no computador e celular
 
+## Montagem de layout automática
+- [ ] Desenho métrico, divisão das águas e preenchimento com edição individual
+- [ ] Visualização 3D e imagens na página de engenharia e PDF
+- [ ] Salvar, reabrir e duplicar layouts privados no Lovable Cloud
+- [ ] Verificação no computador e celular, regras, lint e atualização de pacotes
+
 ## Ainda não entregue para uso real
 - Persistência comercial e login real: a interface utiliza dados da sessão, sem acesso às tabelas protegidas.
 - Coach de objeções com IA generativa: as sugestões atuais continuam baseadas em regras.

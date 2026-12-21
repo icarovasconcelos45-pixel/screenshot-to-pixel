@@ -467,6 +467,34 @@ export type Database = {
         }
         Relationships: []
       }
+      solar_roof_layouts: {
+        Row: {
+          document: NonNullable<Json>
+          id: string
+          lead_key: string
+          name: string
+          owner_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          document: NonNullable<Json>
+          id?: string
+          lead_key: string
+          name: string
+          owner_id?: string
+          updated_at?: string
+        }
+        Update: {
+          document?: NonNullable<Json>
+          id?: string
+          lead_key?: string
+          name?: string
+          owner_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       team: {
         Row: {
           active: boolean

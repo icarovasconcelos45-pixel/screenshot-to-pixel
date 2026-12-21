@@ -15,6 +15,13 @@
       "when": 1796853364557,
       "tag": "0001_solarflow_seller_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797884548823,
+      "tag": "0002_solar_roof_layouts",
+      "breakpoints": true
     }
   ]
 }

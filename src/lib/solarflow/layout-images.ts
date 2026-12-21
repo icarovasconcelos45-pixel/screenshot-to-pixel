@@ -1,0 +1,30 @@
+import { panelCorners, roofPlanes, toGeo, type SolarLayout } from "./layout-builder";
+const SIZE = 256 * 2 ** 19;
+function project(lat: number, lng: number) { const sin = Math.sin(lat * Math.PI / 180); return { x: (lng + 180) / 360 * SIZE, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * SIZE }; }
+async function tile(x: number, y: number) {
+  return new Promise<HTMLImageElement | null>((resolve) => { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/${y}/${x}`; });
+}
+/** Same framing for AI ridge detection and proposal export. */
+export async function captureLayout2d(layout: SolarLayout, drawPanels = true) {
+  const points = layout.roof.map((p) => project(...toGeo(layout.origin, p)));
+  if (points.length < 3) throw new Error("Desenhe o telhado primeiro.");
+  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+  const scale = Math.min(6, 1000 / (Math.max(...xs) - Math.min(...xs) + 24), 600 / (Math.max(...ys) - Math.min(...ys) + 24));
+  const left = (Math.max(...xs) + Math.min(...xs)) / 2 - 500 / scale, top = (Math.max(...ys) + Math.min(...ys)) / 2 - 300 / scale;
+  const canvas = document.createElement("canvas"); canvas.width = 1000; canvas.height = 600;
+  const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Não foi possível capturar a imagem.");
+  ctx.fillStyle = "#0F1E2E"; ctx.fillRect(0, 0, 1000, 600);
+  const jobs: Promise<boolean>[] = [];
+  for (let x = Math.floor(left / 256); x <= Math.floor((left + 1000 / scale) / 256); x++) for (let y = Math.floor(top / 256); y <= Math.floor((top + 600 / scale) / 256); y++) jobs.push(tile(x, y).then((image) => { if (!image) return false; ctx.drawImage(image, (x * 256 - left) * scale, (y * 256 - top) * scale, 256 * scale, 256 * scale); return true; }));
+  const loaded = await Promise.all(jobs); const satellite = loaded.every(Boolean);
+  const convert = (p: SolarLayout["roof"][number]) => { const v = project(...toGeo(layout.origin, p)); return { x: (v.x - left) * scale, y: (v.y - top) * scale }; };
+  const polygon = (polygonPoints: SolarLayout["roof"], fill: string, stroke: string) => { ctx.beginPath(); polygonPoints.forEach((point, i) => { const p = convert(point); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }); ctx.closePath(); ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.fill(); ctx.stroke(); };
+  if (drawPanels) { roofPlanes(layout).forEach((plane) => polygon(plane, "rgba(15,30,46,0.35)", "white")); layout.panels.forEach((panel, i) => { polygon(panelCorners(panel), "#21589a", "#a6d7ff"); const p = convert(panel); ctx.fillStyle = "white"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center"; ctx.fillText(String(i + 1), p.x, p.y + 4); }); }
+  else polygon(layout.roof, "rgba(255,255,255,0.01)", "#ffffff");
+  ctx.fillStyle = "white"; ctx.font = "14px sans-serif"; ctx.textAlign = "left"; ctx.fillText("↑ N", 24, 32); ctx.fillText(satellite ? "Imagem © Esri • Layout solar esquemático" : "Satélite indisponível • Planta esquemática", 24, 582);
+  return { image: canvas.toDataURL("image/jpeg", 0.82), satellite, normalizedRoof: layout.roof.map((p) => { const v = convert(p); return { x: v.x / 1000, y: v.y / 600 }; }), fromNormalized: (p: { x: number; y: number }) => {
+    const first = layout.roof[0]; const firstProjected = points[0]; if (!first || !firstProjected) return { x: 0, y: 0 };
+    const meterPixel = 111320 * Math.cos(layout.origin.lat * Math.PI / 180) * 360 / SIZE;
+    return { x: first.x + (left + p.x * 1000 / scale - firstProjected.x) * meterPixel, y: first.y - (top + p.y * 600 / scale - firstProjected.y) * meterPixel };
+  } };
+}

@@ -43,6 +43,8 @@ export const proposalDocumentSchema = z.object({
     photos: z.array(z.string()),
   }),
   engineering: z.object({
+    layoutImage2d: z.string().default(""),
+    layoutImage3d: z.string().default(""),
     title: z.string(),
     rows: z.array(rowSchema),
     warranties: z.array(z.object({ id: z.string(), title: z.string(), time: z.string() })),
@@ -130,6 +132,8 @@ export function createBlankDocument(kind: "template" | "proposal", clientName = 
       photos: Array.from({ length: 6 }, () => ""),
     },
     engineering: {
+      layoutImage2d: "",
+      layoutImage3d: "",
       title: "",
       rows: ["Localização", "Tipo de telhado", "Painel solar", "Inversor", "Potência", "Geração", "Área"].map(
         (label, index) => ({ id: `engineering-${index}`, label, value: "" }),
@@ -197,6 +201,8 @@ export function createProposalFromTemplate(template: ProposalDocument, clientNam
     },
     engineering: {
       ...copy.engineering,
+      layoutImage2d: "",
+      layoutImage3d: "",
       rows: copy.engineering.rows.map((row) => ({ ...row, value: "" })),
     },
     performance: {

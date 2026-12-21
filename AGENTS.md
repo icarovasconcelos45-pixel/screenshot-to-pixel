@@ -54,3 +54,6 @@ Common findings:
 - Keep each roof module's position and rotation independent in browser-safe geometry helpers; map zoom must not change its physical dimensions.
 - Keep roof editing tools separate from the map lifecycle, with immutable session history and metric geometry helpers, so grouped edits and undo preserve physical positions.
 - Keep proposal appearance in the document schema and derive both the editor theme and PDF output from it, so templates carry a company's visual identity without duplicating settings.
+
+- Keep the roof assembly domain in browser-safe metric helpers and persist private layouts through owner-scoped Lovable Cloud rows; demo lead keys are labels, not database permissions. Why: saved designs must remain private without granting demo CRM roles real access.
+- The schematic roof viewer is built on three.js with the `3d-game` skill; read it before changing rendering or performance. Share one model builder between the live viewer and image capture. Why: avoid mismatched geometry, WebGL leaks and depth flicker.
