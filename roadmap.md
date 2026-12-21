@@ -15,13 +15,14 @@
 - [x] Verificar edição, gráficos, upload de fotos, modelos e PDF no computador e celular
 
 ## Montagem de layout automática
-- [ ] Desenho métrico, divisão das águas e preenchimento com edição individual
-- [ ] Visualização 3D e imagens na página de engenharia e PDF
-- [ ] Salvar, reabrir e duplicar layouts privados no Lovable Cloud
-- [ ] Verificação no computador e celular, regras, lint e atualização de pacotes
+- [x] Desenho métrico, divisão das águas e preenchimento com edição individual
+- [x] Visualização 3D e imagens na página de engenharia e PDF
+- [x] Salvamento, reabertura e duplicação privados no Lovable Cloud, com conta conectada
+- [ ] Verificação de salvar/reabrir/duplicar com conta real: aguarda conexão do usuário; a criação de conta temporária para o teste não foi autorizada
+- [x] Verificação no computador e celular, regras, lint e atualização de pacotes
 
 ## Ainda não entregue para uso real
-- Persistência comercial e login real: a interface utiliza dados da sessão, sem acesso às tabelas protegidas.
+- Persistência comercial completa: o CRM continua demonstrativo; apenas layouts têm salvamento privado com conta conectada.
 - Coach de objeções com IA generativa: as sugestões atuais continuam baseadas em regras.
 - Integrações Evolution API, Google Calendar e imagem de satélite: dependem das contas e credenciais da empresa.
 - Modelos e propostas editáveis são persistidos no navegador; a sincronização entre dispositivos depende da persistência comercial.

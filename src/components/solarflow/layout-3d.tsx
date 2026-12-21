@@ -12,7 +12,7 @@ export function Layout3d({ layout }: { layout: SolarLayout }) {
       const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; host.append(renderer.domElement);
       const controls = new OrbitControls(camera, renderer.domElement); controls.target.copy(target); controls.minDistance = 5; controls.maxDistance = span * 5; controls.maxPolarAngle = Math.PI / 2.05; controls.zoomSpeed = 0.65; controls.update();
       const render = () => renderer.render(scene, camera); controls.addEventListener("change", render);
-      const resize = () => { const width = host.clientWidth, height = host.clientHeight; renderer.setSize(width, height); camera.aspect = width / height; camera.updateProjectionMatrix(); render(); };
+      const resize = () => { const width = host.clientWidth, height = host.clientHeight; renderer.setSize(width, height); camera.aspect = width / height; const factor = Math.max(1, 1.5 / camera.aspect); camera.position.set(span * 1.4 * factor, span * 1.2 * factor, span * 1.5 * factor); camera.updateProjectionMatrix(); controls.update(); render(); };
       const observer = new ResizeObserver(resize); observer.observe(host); resize(); setReady(true);
       cleanup = () => { observer.disconnect(); controls.dispose(); disposeScene(scene); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); };
     }

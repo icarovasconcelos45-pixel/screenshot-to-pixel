@@ -1,0 +1,1 @@
+REVOKE ALL ON TABLE public.solar_roof_layouts FROM anon;

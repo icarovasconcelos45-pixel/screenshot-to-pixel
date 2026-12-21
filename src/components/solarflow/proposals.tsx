@@ -43,8 +43,9 @@ export function Proposals({ initialLeadId, initialDocumentId }: { initialLeadId?
     if (!initialLeadId || openedLead.current) return;
     openedLead.current = true;
     setLeadId(initialLeadId);
+    if (initialDocumentId) return;
     setDraft(createBlankDocument("proposal", leads.find((lead) => lead.id === initialLeadId)?.name ?? ""));
-  }, [initialLeadId, leads]);
+  }, [initialLeadId, initialDocumentId, leads]);
 
   function updateDraft(updater: ProposalDocumentUpdater) {
     setDraft((current) => current ? updater(current) : current);

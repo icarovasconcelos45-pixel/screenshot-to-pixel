@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createBlankDocument, type ProposalDocument } from "./proposal-document";
+import { createBlankDocument, createProposalFromTemplate, type ProposalDocument } from "./proposal-document";
 
 export const PANEL_WIDTH = 1.13;
 export const PANEL_LENGTH = 2.38;
@@ -112,7 +112,8 @@ export function createLayout(leadKey: string, address: string): SolarLayout {
   return { id: crypto.randomUUID(), leadKey, name: "Layout do telhado", address, updatedAt: "", origin: { lat: -26.3044, lng: -48.8487 }, roof: [], ridge: [], panels: [], spacing: 0.2, horizontal: false, height: 3, pitch: 20, image2d: "", image3d: "" };
 }
 export function layoutToProposal(layout: SolarLayout, clientName: string, base?: ProposalDocument): ProposalDocument {
-  const doc = base ?? createBlankDocument("proposal", clientName), summary = layoutSummary(layout);
+  const doc = base?.kind === "template" ? createProposalFromTemplate(base, clientName) : base ?? createBlankDocument("proposal", clientName);
+  const summary = layoutSummary(layout);
   const values = [layout.address, `${roofPlanes(layout).length} águas • ${layout.pitch}°`, `${layout.panels.length} × 620 Wp • 2,38 × 1,13 m`, "", `${summary.power.toFixed(2)} kWp`, `${summary.generation.toFixed(0)} kWh/mês (estimativa)`, `${summary.occupied.toFixed(2)} m² de painéis`];
-  return { ...doc, cover: { ...doc.cover, power: summary.power.toFixed(2) }, engineering: { ...doc.engineering, title: doc.engineering.title || "Engenharia do sistema", layoutImage2d: layout.image2d, layoutImage3d: layout.image3d, rows: doc.engineering.rows.map((r, i) => ({ ...r, value: values[i] ?? r.value })) } };
+  return { ...doc, cover: { ...doc.cover, power: summary.power.toFixed(2) }, engineering: { ...doc.engineering, title: doc.engineering.title || "Engenharia do sistema", layoutImage2d: layout.image2d, layoutImage3d: layout.image3d, rows: doc.engineering.rows.map((r, i) => ({ ...r, value: values[i] || r.value })) } };
 }
