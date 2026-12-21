@@ -1411,3 +1411,49 @@ textarea.proposal-editable { field-sizing: content; min-height: 34px; }
   .layout-view-title { font-size: 11px; left: 62px; right: 12px; top: 12px; }
   .layout-map-footer { font-size: 9px; left: 12px; right: 12px; }
 }
+
+/* SolarFlow Designer: full-screen satellite workspace. */
+.designer { --primary: #087bc1; --primary-foreground: #fff; --background: #fff; --foreground: #232323; --border: #d8dce0; --accent: #eef4f8; --designer-blue: #087bc1; position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #fff; color: #232323; color-scheme: light; font-family: Arial, sans-serif; }
+.designer-header { height: 50px; min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 20px; border-bottom: 1px solid #e2e2e2; background: #fff; }
+.designer-project { display: flex; align-items: center; gap: 28px; min-width: 0; }
+.designer-brand { font-size: 18px; white-space: nowrap; letter-spacing: -.6px; color: #232323; cursor: pointer; }
+.designer-brand strong { color: var(--designer-blue); font-weight: 500; }
+.designer-project > span { color: #616161; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.designer-header-actions { display: flex; gap: 10px; flex-shrink: 0; }
+.designer-header-actions button { height: 32px; min-height: 32px; border-radius: 3px; font-size: 12px; padding: 0 18px; }
+.designer-header-actions button:last-child { color: var(--designer-blue); background: #fff; border-color: var(--designer-blue); }
+.designer-workspace { display: flex; flex: 1; min-height: 0; }
+.designer-toolbar { width: 60px; flex: 0 0 60px; background: #232323; display: flex; flex-direction: column; align-items: center; padding-top: 14px; gap: 6px; }
+.designer-toolbar button { width: 48px; height: 48px; display: grid; place-items: center; color: #fff; cursor: pointer; border-radius: 3px; }
+.designer-toolbar button[aria-pressed="true"] { background: #087bc1; }
+.designer-toolbar button:hover { background: #3d3d3d; }
+.designer-toolbar button:disabled { opacity: .35; cursor: default; }
+.designer button:focus-visible { outline: 2px solid #00afff; outline-offset: 2px; }
+.designer-canvas { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #202720; }
+.designer-map { min-height: 0; height: 100%; touch-action: none; }
+.designer-map .leaflet-tile-pane { filter: none; }
+.designer-mode-draw, .designer-mode-panels, .designer-mode-obstacle { cursor: crosshair !important; }
+.designer-mode-erase, .designer-mode-erase .leaflet-interactive { cursor: not-allowed !important; }
+.designer-vertex { background: #fff; border: 1px solid #ffd700; border-radius: 50%; }
+.designer-summary { position: absolute; z-index: 500; right: 20px; top: 20px; width: 300px; background: #fff; box-shadow: 0 3px 14px #0003; padding: 24px; border-radius: 3px; }
+.designer-summary h2 { font-size: 18px; font-weight: 500; margin: 0 0 22px; }
+.designer-summary dl { margin: 0; }
+.designer-summary dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 18px; font-size: 13px; }
+.designer-summary dt { color: #737373; }
+.designer-summary dd { font-weight: 600; margin: 0; white-space: nowrap; }
+.designer-summary .designer-annual { display: block; margin: 24px 0; }
+.designer-annual dd { font-size: 23px; font-weight: 500; margin-top: 8px; }
+.designer-summary > button { width: 100%; height: 40px; border-radius: 3px; font-size: 13px; }
+@media (max-width: 700px) {
+  .designer-header { padding: 0 8px; gap: 8px; }
+  .designer-brand { font-size: 14px; }
+  .designer-project { display: block; }
+  .designer-project > span { display: block; font-size: 10px; max-width: 150px; }
+  .designer-header-actions { gap: 5px; }
+  .designer-header-actions button { font-size: 10px; padding: 0 8px; }
+  .designer-summary { top: 10px; right: 10px; width: min(300px, calc(100% - 20px)); padding: 15px; }
+  .designer-summary h2 { font-size: 15px; margin-bottom: 12px; }
+  .designer-summary dl > div { margin-bottom: 8px; font-size: 11px; }
+  .designer-summary .designer-annual { margin: 12px 0; }
+  .designer-annual dd { font-size: 18px; }
+}

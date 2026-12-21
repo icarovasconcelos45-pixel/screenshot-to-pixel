@@ -27,3 +27,9 @@
 - Integrações Evolution API, Google Calendar e imagem de satélite: dependem das contas e credenciais da empresa.
 - Modelos e propostas editáveis são persistidos no navegador; a sincronização entre dispositivos depende da persistência comercial.
 - Regras reais de desconto e visibilidade: controles atuais são de demonstração.
+
+## Redesenho do Designer de Telhado
+- [x] Tela limpa com topo, ferramentas e resumo flutuante
+- [x] Desenho, preenchimento por arraste, obstáculos e desfazer
+- [x] Testes das regras e da tela, lint e verificação
+- [x] Satélite Esri mantido por escolha do usuário após recusar a conexão Google Maps

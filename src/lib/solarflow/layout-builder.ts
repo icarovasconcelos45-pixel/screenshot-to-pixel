@@ -12,6 +12,7 @@ export const layoutSchema = z.object({
   origin: z.object({ lat: z.number().min(-80).max(80), lng: z.number().min(-180).max(180) }),
   address: z.string().max(300), roof: z.array(pointSchema).max(80),
   ridge: z.array(pointSchema).max(2),
+  obstacles: z.array(z.object({ id: z.string(), points: z.array(pointSchema).length(4) })).max(100).default([]),
   panels: z.array(z.object({ id: z.string(), x: z.number().finite(), y: z.number().finite(), angle: z.number().finite() })).max(500),
   spacing: z.number().min(0.05).max(2), horizontal: z.boolean(), height: z.number().min(1).max(12), pitch: z.number().min(0).max(50),
   image2d: z.string().max(2000000), image3d: z.string().max(2000000),
@@ -83,10 +84,13 @@ export function panelsOverlap(a: LayoutPanel, b: LayoutPanel) {
     return Math.max(...ap) > Math.min(...bp) + 1e-6 && Math.max(...bp) > Math.min(...ap) + 1e-6;
   });
 }
-export function panelFits(panel: LayoutPanel, layout: Pick<SolarLayout, "roof" | "ridge" | "panels">) {
+export function panelFits(panel: LayoutPanel, layout: Pick<SolarLayout, "roof" | "ridge" | "panels"> & Partial<Pick<SolarLayout, "obstacles">>) {
   const corners = panelCorners(panel);
   const planeFits = roofPlanes(layout).some((plane) => corners.every((p) => pointInPolygon(p, plane) && plane.every((a, i) => { const b = plane[(i + 1) % plane.length]; return b && segmentDistance(p, a, b) >= EDGE_MARGIN - 1e-6; })) && !corners.some((p, i) => { const q = corners[(i + 1) % 4]; return q && plane.some((a, j) => { const b = plane[(j + 1) % plane.length]; return b && intersects(p, q, a, b); }); }));
-  return planeFits && !layout.panels.some((other) => other.id !== panel.id && panelsOverlap(panel, other));
+  return planeFits && !layout.panels.some((other) => other.id !== panel.id && panelsOverlap(panel, other)) && !(layout.obstacles ?? []).some((obstacle) => polygonsTouch(corners, obstacle.points));
+}
+export function polygonsTouch(a: Point[], b: Point[]) {
+  return a.some((p) => pointInPolygon(p, b) || b.some((q, i) => segmentDistance(p, q, b[(i + 1) % b.length] ?? q) < 1e-6)) || b.some((p) => pointInPolygon(p, a)) || a.some((p, i) => b.some((q, j) => intersects(p, a[(i + 1) % a.length] ?? p, q, b[(j + 1) % b.length] ?? q)));
 }
 export function fillPanels(layout: SolarLayout): LayoutPanel[] {
   if (!validRoof(layout.roof)) return [];
@@ -109,7 +113,7 @@ export function layoutSummary(layout: SolarLayout) {
   return { area, usefulArea: Math.max(0, roofPlanes(layout).reduce((sum, p) => { const perimeter = p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return b ? s + distance(a, b) : s; }, 0); return sum + Math.max(0, polygonArea(p) - perimeter * EDGE_MARGIN); }, 0)), power, generation: power * 110, occupied: layout.panels.length * PANEL_WIDTH * PANEL_LENGTH };
 }
 export function createLayout(leadKey: string, address: string): SolarLayout {
-  return { id: crypto.randomUUID(), leadKey, name: "Layout do telhado", address, updatedAt: "", origin: { lat: -26.3044, lng: -48.8487 }, roof: [], ridge: [], panels: [], spacing: 0.2, horizontal: false, height: 3, pitch: 20, image2d: "", image3d: "" };
+  return { id: crypto.randomUUID(), leadKey, name: "Layout do telhado", address, updatedAt: "", origin: { lat: -26.3044, lng: -48.8487 }, roof: [], ridge: [], obstacles: [], panels: [], spacing: 0.2, horizontal: false, height: 3, pitch: 20, image2d: "", image3d: "" };
 }
 export function layoutToProposal(layout: SolarLayout, clientName: string, base?: ProposalDocument): ProposalDocument {
   const doc = base?.kind === "template" ? createProposalFromTemplate(base, clientName) : base ?? createBlankDocument("proposal", clientName);
