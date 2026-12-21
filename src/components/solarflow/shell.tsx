@@ -35,8 +35,7 @@ export function Brand() {
         <Sun size={30} strokeWidth={2.4} />
       </span>
       <span>
-        Solar<span className="text-primary">Flow</span>
-        <span className="ml-1 text-[9px] text-muted-foreground">CRM</span>
+        Kropton
       </span>
     </div>
   );
