@@ -10,9 +10,8 @@ import { formText } from "@/lib/solarflow/form";
 import { LayoutLauncher } from "./layout-builder";
 import { SmartProposalPanel } from "./smart-proposal";
 export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
-  const { leads, setLeads, kits, setAppointments } = useSolar();
+  const { leads, setLeads, kits, setAppointments, layoutDraft } = useSolar();
   const [editing, setEditing] = useState(!lead);
-  const [roof, setRoof] = useState<number[]>([]);
   const [kitId, setKitId] = useState("6");
   const [note, setNote] = useState(lead?.note ?? "");
   const [schedule, setSchedule] = useState(false);
@@ -252,7 +251,7 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
                     className="w-full mt-2"
                     onClick={() => {
                       if (kit) {
-                        downloadProposal(current, kit, "Moderno", "Solar Energia SC", roof.length);
+                        downloadProposal(current, kit, "Moderno", "Solar Energia SC", layoutDraft?.leadKey === current.id ? layoutDraft.panels.length : 0);
                         toast.success("Proposta em PDF gerada");
                       }
                     }}
@@ -276,33 +275,6 @@ export function LeadModal({ lead, onClose }: { lead?: Lead; onClose: () => void 
               </div>
               <div className="mt-5 mb-4"><LayoutLauncher leadKey={current.id} address={`${current.address}, ${current.city}, SC`} clientName={current.name} /></div>
               <SmartProposalPanel lead={current} />
-              <h3 className="section-title">Visualizar telhado • Layout demonstrativo</h3>
-              <div className="roof-canvas">
-                {Array.from({ length: 24 }, (_, i) => (
-                  <Button
-                    key={i}
-                    variant="ghost"
-                    aria-label={`Posicionar placa ${i + 1}`}
-                    className={`roof-cell ${roof.includes(i) ? "filled" : ""}`}
-                    onClick={() =>
-                      setRoof((prev) =>
-                        prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i],
-                      )
-                    }
-                  />
-                ))}
-              </div>
-              <div className="flex justify-between mt-2">
-                <p className="subtle">Você colocou {roof.length} placas</p>
-                <a
-                  className="text-primary text-xs"
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(current.address + " " + current.city + " SC")}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Abrir endereço no Google Maps ↗
-                </a>
-              </div>
               {schedule && (
                 <form
                   className="mt-5 border-t border-border pt-5"

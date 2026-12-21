@@ -7,6 +7,7 @@ import {
   MapPinned,
   CalendarDays,
   FileText,
+  PencilRuler,
   ShieldCheck,
   ChevronDown,
   Bell,
@@ -25,6 +26,7 @@ const navigation = [
   { to: "/radar", label: "Radar Solar", icon: MapPinned },
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/propostas", label: "Propostas", icon: FileText },
+  { to: "/designer", label: "Designer de Telhado", icon: PencilRuler },
 ];
 export function Brand() {
   return (

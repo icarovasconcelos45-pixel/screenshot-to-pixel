@@ -85,7 +85,7 @@ export function downloadSmartProposal(p: SmartProposal, company = "Solar Energia
   rows.forEach((r, i) => doc.text(r, 20, 90 + i * 10));
   doc.text("Layout dos módulos no telhado", 20, 170);
   if (p.roofImage) {
-    doc.addImage(p.roofImage, "JPEG", 20, 175, 170, 80);
+    doc.addImage(p.roofImage, "JPEG", 38, 175, 133.3, 80);
   } else {
     doc.rect(20, 175, 170, 80);
     const cols = 7;

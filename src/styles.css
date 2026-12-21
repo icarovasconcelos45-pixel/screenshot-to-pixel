@@ -1031,63 +1031,11 @@ a {
   border: 0;
   border-radius: 8px;
 }
-.roof-map-module {
-  stroke: var(--solar-orange);
-  fill: var(--info);
-  cursor: grab;
-  touch-action: none;
-}
-.roof-map-module.is-selected {
-  stroke: var(--primary);
-  stroke-width: 3;
-}
-.roof-map-module:active {
-  cursor: grabbing;
-}
-.roof-module-number {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  color: var(--foreground);
-  font-weight: 800;
-  font-size: 10px;
-  pointer-events: none;
-  padding: 0;
-}
 @keyframes smart-pulse { 50% { opacity: 0.45; } }
 .smart-reading { animation: smart-pulse 1.2s ease-in-out infinite; }
 
-.roof-editor { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.roof-editor-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.roof-editor-heading strong { font-size: 16px; }
-.roof-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 8px; border-block: 1px solid var(--border); }
-.roof-tool-group { display: flex; gap: 4px; padding-right: 8px; border-right: 1px solid var(--border); }
-.roof-properties { display: grid; grid-template-columns: minmax(130px, 1.4fr) repeat(4, minmax(70px, 1fr)); gap: 8px; }
-.roof-properties input, .roof-properties select { width: 100%; padding: 9px 8px; }
-.roof-toolbar-secondary { border-top: 0; }
-.roof-columns { display: flex; align-items: center; gap: 6px; }
-.roof-columns input { width: 54px; padding: 6px; }
-.roof-map-stage { position: relative; min-height: 320px; }
-.roof-map-stage .smart-map { height: 440px; border-radius: 4px; }
-.roof-north { position: absolute; right: 14px; top: 14px; z-index: 500; background: var(--card); color: var(--primary); padding: 8px; border: 1px solid var(--border); border-radius: 4px; font-weight: 800; pointer-events: none; }
-.roof-status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); background: var(--secondary); padding: 8px; }
-.roof-grid-line { stroke: var(--foreground); opacity: 0.3; }
-.roof-dimension-line, .roof-ruler-line { stroke: var(--primary); }
-.roof-ruler-point { fill: var(--primary); stroke: var(--primary); }
-.roof-dimension-label { color: var(--primary); background: var(--card); border: 1px solid var(--border); box-shadow: none; font-size: 10px; padding: 2px 5px; font-variant-numeric: tabular-nums; }
-.roof-dimension-label::before { display: none; }
-.roof-mode-select .roof-map-module { cursor: pointer; }
-.roof-mode-measure .smart-map, .roof-mode-measure .roof-map-module { cursor: crosshair; }
-.roof-editor-expanded { position: fixed; inset: 12px; z-index: 2000; padding: 16px; background: var(--background); border: 1px solid var(--border); overflow: auto; box-shadow: var(--shadow-panel); }
-.roof-editor-expanded .roof-map-stage { flex: 1; }
-.roof-editor-expanded .smart-map { height: 100%; min-height: 320px; position: absolute; inset: 0; }
-@media (max-width: 640px) {
-  .roof-properties { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .roof-properties label:first-child { grid-column: 1 / -1; }
-  .roof-map-stage .smart-map { height: 360px; }
-  .roof-editor-expanded { inset: 0; padding: 10px; }
-  .roof-editor-expanded .smart-map { height: 100%; }
-}
+.designer-entry { display: flex; flex-direction: column; gap: 12px; }
+.designer-entry > img { width: 100%; height: auto; border-radius: 6px; }
 
 /* Editable proposal document: its light canvas intentionally differs from the CRM shell. */
 :root {
@@ -1432,8 +1380,9 @@ textarea.proposal-editable { field-sizing: content; min-height: 34px; }
 .designer-canvas { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #202720; }
 .designer-map { min-height: 0; height: 100%; touch-action: none; }
 .designer-map .leaflet-tile-pane { filter: none; }
-.designer-mode-draw, .designer-mode-panels, .designer-mode-obstacle { cursor: crosshair !important; }
-.designer-mode-erase, .designer-mode-erase .leaflet-interactive { cursor: not-allowed !important; }
+.designer-stage { height: 100%; }
+.designer-mode-draw .designer-map, .designer-mode-panels .designer-map, .designer-mode-obstacle .designer-map, .designer-mode-draw .leaflet-interactive { cursor: crosshair !important; }
+.designer-mode-erase .designer-map, .designer-mode-erase .leaflet-interactive { cursor: not-allowed !important; }
 .designer-vertex { background: #fff; border: 1px solid #ffd700; border-radius: 50%; }
 .designer-summary { position: absolute; z-index: 500; right: 20px; top: 20px; width: 300px; background: #fff; box-shadow: 0 3px 14px #0003; padding: 24px; border-radius: 3px; }
 .designer-summary h2 { font-size: 18px; font-weight: 500; margin: 0 0 22px; }

@@ -33,3 +33,4 @@
 - [x] Desenho, preenchimento por arraste, obstáculos e desfazer
 - [x] Testes das regras e da tela, lint e verificação
 - [x] Satélite Esri mantido por escolha do usuário após recusar a conexão Google Maps
+- [x] Designer único: substitui o editor antigo na proposta do lead, abre no endereço do cliente e tem entrada no menu

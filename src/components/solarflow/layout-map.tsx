@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { panelCorners, panelFits, toGeo, toLocal, validRoof, type Point, type SolarLayout } from "@/lib/solarflow/layout-builder";
+import { satelliteZoom } from "@/lib/solarflow/layout-images";
 import { addObstacle, dragRectangle, fillDraggedArea, panelCellLines } from "@/lib/solarflow/designer-geometry";
 export type LayoutMode = "select" | "draw" | "panels" | "obstacle" | "erase";
 type Props = { layout: SolarLayout; mode: LayoutMode; selected: string; onChange: (layout: SolarLayout) => void; onSelect: (id: string) => void; onWarning: (message: string) => void };
 export function LayoutMap(props: Props) {
-  const host = useRef<HTMLDivElement>(null), map = useRef<Leaflet.Map | null>(null), lib = useRef<typeof Leaflet | null>(null), layer = useRef<Leaflet.LayerGroup | null>(null), latest = useRef(props);
+  const host = useRef<HTMLDivElement>(null), map = useRef<Leaflet.Map | null>(null), lib = useRef<typeof Leaflet | null>(null), layer = useRef<Leaflet.LayerGroup | null>(null), tiles = useRef<Leaflet.TileLayer | null>(null), latest = useRef(props);
   const [ready, setReady] = useState(false);
   useEffect(() => { latest.current = props; }, [props]);
   useEffect(() => {
@@ -14,9 +15,9 @@ export function LayoutMap(props: Props) {
       const L = await import("leaflet"); if (!host.current || cancelled) return;
       lib.current = L;
       const current = latest.current;
-      const m = L.map(host.current, { maxZoom: 22, fadeAnimation: false, zoomControl: false, doubleClickZoom: false, scrollWheelZoom: true, zoomSnap: 0.25, wheelPxPerZoomLevel: 180 }).setView([current.layout.origin.lat, current.layout.origin.lng], 22);
+      const m = L.map(host.current, { maxZoom: 22, fadeAnimation: false, zoomControl: false, doubleClickZoom: false, scrollWheelZoom: true, zoomSnap: 0.25, wheelPxPerZoomLevel: 180 }).setView([current.layout.origin.lat, current.layout.origin.lng], 21);
       map.current = m;
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 22, attribution: "Imagem © Esri" }).addTo(m);
+      tiles.current = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 22, attribution: "Imagem © Esri" }).addTo(m);
       layer.current = L.layerGroup().addTo(m);
       let start: Point | null = null, preview: Leaflet.Polygon | null = null;
       const localPoint = (event: PointerEvent) => { const geo = m.mouseEventToLatLng(event); return toLocal(latest.current.layout.origin, geo.lat, geo.lng); };
@@ -41,6 +42,7 @@ export function LayoutMap(props: Props) {
       m.on("click", (event: Leaflet.LeafletMouseEvent) => {
         const data = latest.current; if (data.mode !== "draw") return;
         const p = toLocal(data.layout.origin, event.latlng.lat, event.latlng.lng);
+        if (!data.layout.roof.length) { data.onChange({ ...data.layout, origin: { lat: event.latlng.lat, lng: event.latlng.lng }, roof: [{ x: 0, y: 0 }], ridge: [], obstacles: [], panels: [] }); return; }
         if (Math.abs(p.x) > 200 || Math.abs(p.y) > 200) { data.onWarning("Desenhe próximo ao centro do projeto."); return; }
         if (data.layout.roof.length >= 80) return;
         data.onChange({ ...data.layout, roof: [...data.layout.roof, p], ridge: [], panels: [] });
@@ -55,7 +57,14 @@ export function LayoutMap(props: Props) {
   }, []);
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
-    m.setView([props.layout.origin.lat, props.layout.origin.lng], 22);
+    const center: [number, number] = [props.layout.origin.lat, props.layout.origin.lng];
+    if (!m.getBounds().contains(center)) m.setView(center, (tiles.current?.options.maxNativeZoom ?? 19) + 2);
+    let active = true;
+    satelliteZoom({ lat: center[0], lng: center[1] }).then((zoom) => {
+      const tileLayer = tiles.current; if (!active || !tileLayer || tileLayer.options.maxNativeZoom === zoom) return;
+      tileLayer.options.maxNativeZoom = zoom; tileLayer.redraw(); if (!latest.current.layout.roof.length) m.setZoom(zoom + 2);
+    }).catch(() => undefined);
+    return () => { active = false; };
   }, [ready, props.layout.origin.lat, props.layout.origin.lng]);
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
@@ -83,5 +92,6 @@ export function LayoutMap(props: Props) {
       polygon.on("click", (event) => { L.DomEvent.stopPropagation(event); const data = latest.current; if (data.mode === "erase") data.onChange({ ...data.layout, panels: data.layout.panels.filter((p) => p.id !== panel.id) }); else data.onSelect(panel.id); });
     });
   }, [props, ready]);
-  return <div className={`layout-map designer-map designer-mode-${props.mode}`} ref={host} role="application" aria-label="Mapa de montagem do telhado" data-map-ready={ready ? "true" : undefined} />;
+  // The mode class lives on a wrapper: Leaflet owns the classes of its own container.
+  return <div className={`designer-stage designer-mode-${props.mode}`}><div className="layout-map designer-map" ref={host} role="application" aria-label="Mapa de montagem do telhado" data-map-ready={ready ? "true" : undefined} /></div>;
 }

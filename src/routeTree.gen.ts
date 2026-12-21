@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as DesignerRouteImport } from './routes/designer'
 import { Route as LeadsRouteImport } from './routes/leads'
 import { Route as PropostasRouteImport } from './routes/propostas'
 import { Route as RadarRouteImport } from './routes/radar'
@@ -43,6 +44,11 @@ const ChatRoute = ChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DesignerRoute = DesignerRouteImport.update({
+  id: '/designer',
+  path: '/designer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LeadsRoute = LeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AgendaRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/designer': typeof DesignerRoute
   '/leads': typeof LeadsRoute
   '/propostas': typeof PropostasRoute
   '/radar': typeof RadarRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AgendaRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/designer': typeof DesignerRoute
   '/leads': typeof LeadsRoute
   '/propostas': typeof PropostasRoute
   '/radar': typeof RadarRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/agenda': typeof AgendaRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/designer': typeof DesignerRoute
   '/leads': typeof LeadsRoute
   '/propostas': typeof PropostasRoute
   '/radar': typeof RadarRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/auth'
     | '/chat'
+    | '/designer'
     | '/leads'
     | '/propostas'
     | '/radar'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/auth'
     | '/chat'
+    | '/designer'
     | '/leads'
     | '/propostas'
     | '/radar'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/auth'
     | '/chat'
+    | '/designer'
     | '/leads'
     | '/propostas'
     | '/radar'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   AgendaRoute: typeof AgendaRoute
   AuthRoute: typeof AuthRoute
   ChatRoute: typeof ChatRoute
+  DesignerRoute: typeof DesignerRoute
   LeadsRoute: typeof LeadsRoute
   PropostasRoute: typeof PropostasRoute
   RadarRoute: typeof RadarRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/designer': {
+      id: '/designer'
+      path: '/designer'
+      fullPath: '/designer'
+      preLoaderRoute: typeof DesignerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/leads': {
       id: '/leads'
       path: '/leads'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaRoute: AgendaRoute,
   AuthRoute: AuthRoute,
   ChatRoute: ChatRoute,
+  DesignerRoute: DesignerRoute,
   LeadsRoute: LeadsRoute,
   PropostasRoute: PropostasRoute,
   RadarRoute: RadarRoute,
