@@ -24,7 +24,7 @@ export async function satelliteZoom(origin: SolarLayout["origin"]) {
   return 16;
 }
 /** Same framing for AI ridge detection and proposal export. */
-export async function captureLayout2d(layout: SolarLayout, drawPanels = true) {
+export async function captureLayout2d(layout: SolarLayout, drawPanels = true, drawOutlines = true) {
   const areas = roofAreas(layout);
   const points = areas.flat().map((p) => project(...toGeo(layout.origin, p)));
   if (points.length < 3) throw new Error("Desenhe o telhado primeiro.");
@@ -40,7 +40,7 @@ export async function captureLayout2d(layout: SolarLayout, drawPanels = true) {
   const convert = (p: SolarLayout["roof"][number]) => { const v = project(...toGeo(layout.origin, p)); return { x: (v.x - left) * scale, y: (v.y - top) * scale }; };
   const polygon = (polygonPoints: SolarLayout["roof"], fill: string, stroke: string) => { ctx.beginPath(); polygonPoints.forEach((point, i) => { const p = convert(point); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }); ctx.closePath(); ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.fill(); ctx.stroke(); };
   if (drawPanels) {
-    areas.forEach((roof) => polygon(roof, "rgba(0,0,0,0)", "#FFD700"));
+    if (drawOutlines) areas.forEach((roof) => polygon(roof, "rgba(0,0,0,0)", "#FFD700"));
     layout.obstacles.forEach((obstacle) => polygon(obstacle.points, "#929292", "#777777"));
     layout.panels.forEach((panel) => {
       polygon(panelCorners(panel), "#122E6B", "#122E6B");

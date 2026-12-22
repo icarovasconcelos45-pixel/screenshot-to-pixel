@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
-import { distance, panelCorners, panelFits, toGeo, toLocal, roofAreas, validRoof, type Point, type SolarLayout } from "@/lib/solarflow/layout-builder";
+import { distance, panelCorners, panelFits, pointInPolygon, toGeo, toLocal, roofAreas, validRoof, type Point, type SolarLayout } from "@/lib/solarflow/layout-builder";
 import { bearingDelta, normalizeBearing } from "@/lib/solarflow/module-catalog";
 import { satelliteZoom } from "@/lib/solarflow/layout-images";
 import { addObstacle, dragRectangle, fillDraggedArea, panelCellLines, removeRoofArea } from "@/lib/solarflow/designer-geometry";
 export type LayoutMode = "rotate" | "select" | "draw" | "panels" | "obstacle" | "erase";
-type Props = { layout: SolarLayout; drawing: Point[]; onDrawing: (points: Point[]) => void; onFinish: () => boolean; mode: LayoutMode; selected: string; onChange: (layout: SolarLayout) => void; onSelect: (id: string) => void; onWarning: (message: string) => void };
+type Props = { layout: SolarLayout; drawing: Point[]; onDrawing: (points: Point[]) => void; onFinish: () => boolean; mode: LayoutMode; selected: string; outlinesVisible: boolean; onOutlinesVisible: (visible: boolean) => void; onChange: (layout: SolarLayout) => void; onSelect: (id: string) => void; onWarning: (message: string) => void };
 export function LayoutMap(props: Props) {
   const host = useRef<HTMLDivElement>(null), map = useRef<Leaflet.Map | null>(null), lib = useRef<typeof Leaflet | null>(null), layer = useRef<Leaflet.LayerGroup | null>(null), tiles = useRef<Leaflet.TileLayer | null>(null), latest = useRef(props);
   const [ready, setReady] = useState(false), [bearing, setBearing] = useState(0);
@@ -50,8 +50,9 @@ export function LayoutMap(props: Props) {
       const cancel = () => { rotationAngle = null; start = null; preview?.remove(); preview = null; };
       host.current.addEventListener("pointerdown", down); host.current.addEventListener("pointermove", move); host.current.addEventListener("pointerup", up); host.current.addEventListener("pointercancel", cancel);
       m.on("click", (event: Leaflet.LeafletMouseEvent) => {
-        const data = latest.current; if (data.mode !== "draw") return;
+        const data = latest.current;
         const p = toLocal(data.layout.origin, event.latlng.lat, event.latlng.lng);
+        if (data.mode !== "draw") { data.onOutlinesVisible(roofAreas(data.layout).some((roof) => pointInPolygon(p, roof))); data.onSelect(""); return; }
         if (!roofAreas(data.layout).length && !data.drawing.length) { data.onChange({ ...data.layout, origin: { lat: event.latlng.lat, lng: event.latlng.lng } }); data.onDrawing([{ x: 0, y: 0 }]); return; }
         if (Math.abs(p.x) > 200 || Math.abs(p.y) > 200) { data.onWarning("Desenhe próximo ao centro do projeto."); return; }
         if (data.drawing.length >= 80) return;
@@ -94,10 +95,10 @@ export function LayoutMap(props: Props) {
     };
     areas.forEach((points, areaIndex) => {
       if (!validRoof(points)) return;
-      measureEdges(points, true);
-      const roof = L.polygon(points.map((p) => toGeo(layout.origin, p)), { color: "#FFD700", fill: false, weight: 1.5, interactive: mode === "erase" }).addTo(group);
-      roof.on("click", (event) => { L.DomEvent.stopPropagation(event); if (latest.current.mode === "erase") latest.current.onChange(removeRoofArea(latest.current.layout, areaIndex)); });
-      if (mode === "select") points.forEach((p, index) => {
+      if (props.outlinesVisible) measureEdges(points, true);
+      const roof = L.polygon(points.map((p) => toGeo(layout.origin, p)), { color: "#FFD700", opacity: props.outlinesVisible ? 1 : 0, fill: true, fillOpacity: 0, weight: 1.5, interactive: mode === "erase" || mode === "select" }).addTo(group);
+      roof.on("click", (event) => { L.DomEvent.stopPropagation(event); const data = latest.current; if (data.mode === "erase") data.onChange(removeRoofArea(data.layout, areaIndex)); else data.onOutlinesVisible(true); });
+      if (mode === "select" && props.outlinesVisible) points.forEach((p, index) => {
         const marker = L.marker(toGeo(layout.origin, p), { draggable: true, title: `Vértice ${index + 1} da área ${areaIndex + 1}`, icon: L.divIcon({ className: "designer-vertex", iconSize: [8, 8] }) }).addTo(group);
         marker.on("click", (event) => L.DomEvent.stopPropagation(event));
         marker.on("dragend", () => {
@@ -123,7 +124,7 @@ export function LayoutMap(props: Props) {
     layout.panels.forEach((panel) => {
       const polygon = L.polygon(panelCorners(panel).map((p) => toGeo(layout.origin, p)), { color: panel.id === props.selected ? "#00AFFF" : "#122E6B", fillColor: "#122E6B", fillOpacity: 1, weight: panel.id === props.selected ? 2 : 0.5, interactive: mode === "select" || mode === "erase" }).addTo(group);
       panelCellLines(panel).forEach((line) => L.polyline(line.map((p) => toGeo(layout.origin, p)), { color: "#ffffff", opacity: 0.65, weight: 0.5, interactive: false }).addTo(group));
-      polygon.on("click", (event) => { L.DomEvent.stopPropagation(event); const data = latest.current; if (data.mode === "erase") data.onChange({ ...data.layout, panels: data.layout.panels.filter((p) => p.id !== panel.id) }); else data.onSelect(panel.id); });
+      polygon.on("click", (event) => { L.DomEvent.stopPropagation(event); const data = latest.current; if (data.mode === "erase") data.onChange({ ...data.layout, panels: data.layout.panels.filter((p) => p.id !== panel.id) }); else { data.onOutlinesVisible(true); data.onSelect(panel.id); } });
     });
   }, [props, ready]);
   // The mode class lives on a wrapper: Leaflet owns the classes of its own container.
