@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Download, MessageCircle, MapPin, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { money, type Lead } from "@/lib/solarflow/data";
 import {
   fullAddress,
   sizeSystem,
+  quoteSystem,
   downloadSmartProposal,
   smartProposalMessage,
   type InvoiceData,
@@ -16,7 +17,7 @@ import { extractInvoiceWithAi } from "@/lib/solarflow/invoice.functions";
 import { invoiceFileToBase64 } from "@/lib/solarflow/invoice";
 import { canReadInvoice } from "@/lib/solarflow/form";
 import { LayoutLauncher } from "./layout-builder";
-import type { SolarLayout } from "@/lib/solarflow/layout-builder";
+import { layoutSummary, type SolarLayout } from "@/lib/solarflow/layout-builder";
 
 const STEPS = [
   "IA lendo fatura...",
@@ -25,7 +26,7 @@ const STEPS = [
 ];
 
 export function SmartProposalPanel({ lead }: { lead: Lead }) {
-  const { kits, setLeads, setProposals, setAppointments } = useSolar();
+  const { kits, setLeads, setProposals, setAppointments, setInvoicePowerByLead } = useSolar();
   const [consent, setConsent] = useState(false);
   const [reading, setReading] = useState(false);
   const [step, setStep] = useState(0);
@@ -44,6 +45,10 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
       )
     : null;
   const address = data ? fullAddress(data) : "";
+  const invoicePower = data && data.months.length > 0 && data.months.every((month) => month.kwh > 0) ? size?.power : undefined;
+  useEffect(() => {
+    if (data) setInvoicePowerByLead((current) => ({ ...current, [lead.id]: invoicePower }));
+  }, [data, invoicePower, lead.id, setInvoicePowerByLead]);
 
   function updateField<K extends keyof InvoiceData>(key: K, value: InvoiceData[K]) {
     setData((current) => (current ? { ...current, [key]: value } : current));
@@ -57,6 +62,7 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
     }
 
     setData(null);
+    setInvoicePowerByLead((current) => ({ ...current, [lead.id]: undefined }));
     setSaved(null);
     setError("");
     setFileName(file.name);
@@ -99,6 +105,8 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
       return;
     }
     const roofImage = roofLayout?.image2d ?? "";
+    const drawn = roofLayout ? layoutSummary(roofLayout) : null;
+    const quote = drawn ? quoteSystem(drawn.power, size.savings, kits) : size;
     const p: SmartProposal = {
       id: crypto.randomUUID(),
       leadId: lead.id,
@@ -106,13 +114,14 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
       address,
       average: size.average,
       monthCount: data.months.length,
-      power: size.power,
-      modules: size.modules,
-      kitName: size.kit?.name ?? "",
-      price: size.price,
+      power: drawn?.power ?? size.power,
+      modules: roofLayout?.panels.length ?? size.modules,
+      moduleWatts: roofLayout?.moduleWatts ?? 580,
+      kitName: quote.kit?.name ?? "",
+      price: quote.price,
       savings: size.savings,
-      payback: size.payback,
-      area: size.area,
+      payback: quote.payback,
+      area: drawn?.occupied ?? size.area,
       date: "2026-12-09",
       ...(roofImage ? { roofImage } : {}),
     };
@@ -120,7 +129,7 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
     setLeads((prev) =>
       prev.map((l) =>
         l.id === lead.id
-          ? { ...l, status: "Proposta Enviada", kwh: size.average, value: size.price }
+          ? { ...l, status: "Proposta Enviada", kwh: size.average, value: quote.price }
           : l,
       ),
     );
@@ -308,6 +317,7 @@ export function SmartProposalPanel({ lead }: { lead: Lead }) {
                 leadKey={lead.id}
                 address={address}
                 clientName={data.holder || lead.name}
+                initialModuleWatts={580}
                 label={roofLayout ? "Editar no Designer" : "Abrir Designer de Telhado"}
                 onLayout={(layout) => { setRoofLayout(layout); setSaved(null); }}
               />

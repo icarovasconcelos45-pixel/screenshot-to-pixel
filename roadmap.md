@@ -46,3 +46,8 @@
 - [x] Preenchimento até o contorno, sem ultrapassar as áreas ou obstáculos
 - [x] Várias áreas sem perder desenhos e placas, com desfazer e imagens completas
 - [x] Testes das regras e do Designer, lint e verificação
+
+## Adequações do dimensionamento
+- [x] Quantidade automática pela fatura e quantidade manual no Designer
+- [x] Área demarcada em m² e bússola geográfica visual
+- [x] Testes das regras, fluxo com fatura fictícia, tela, proposta/PDF e lint

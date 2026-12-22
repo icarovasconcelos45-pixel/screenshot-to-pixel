@@ -16,12 +16,20 @@ export const layoutSchema = z.object({
   additionalRoofs: z.array(z.array(pointSchema).min(3).max(80)).max(79).default([]),
   obstacles: z.array(z.object({ id: z.string(), points: z.array(pointSchema).length(4) })).max(100).default([]),
   moduleWatts: z.union([z.literal(580), z.literal(600), z.literal(620), z.literal(630), z.literal(700)]).optional(),
+  invoiceSystemPower: z.number().finite().positive().max(10000).optional(),
+  requestedModules: z.number().int().min(1).max(500).optional(),
   panels: z.array(z.object({ watts: z.union([z.literal(580), z.literal(600), z.literal(620), z.literal(630), z.literal(700)]).optional(), id: z.string(), x: z.number().finite(), y: z.number().finite(), angle: z.number().finite() })).max(500),
   spacing: z.number().min(0.05).max(2), horizontal: z.boolean(), height: z.number().min(1).max(12), pitch: z.number().min(0).max(50),
   image2d: z.string().max(2000000), image3d: z.string().max(2000000),
 });
 export type SolarLayout = z.infer<typeof layoutSchema>;
 export type LayoutPanel = SolarLayout["panels"][number];
+export function recommendedModules(layout: Pick<SolarLayout, "invoiceSystemPower" | "moduleWatts">) {
+  return layout.invoiceSystemPower ? Math.ceil(layout.invoiceSystemPower * 1000 / moduleSpec(layout.moduleWatts).watts) : undefined;
+}
+export function targetModules(layout: Pick<SolarLayout, "invoiceSystemPower" | "moduleWatts" | "requestedModules">) {
+  return layout.requestedModules ?? recommendedModules(layout);
+}
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export function toLocal(origin: SolarLayout["origin"], lat: number, lng: number): Point {
   return { x: (lng - origin.lng) * 111320 * Math.cos(origin.lat * Math.PI / 180), y: (lat - origin.lat) * 111320 };

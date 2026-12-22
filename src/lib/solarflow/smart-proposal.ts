@@ -13,6 +13,7 @@ export type SmartProposal = {
   monthCount: number;
   power: number;
   modules: number;
+  moduleWatts?: number;
   kitName: string;
   price: number;
   savings: number;
@@ -28,6 +29,15 @@ export function fullAddress(i: InvoiceData) {
   return [street, districtAndCity, i.cep].filter(Boolean).join(", ");
 }
 
+export function quoteSystem(power: number, savings: number, kits: Kit[]) {
+  const kit = kits.reduce<Kit | undefined>(
+    (best, candidate) => (!best || Math.abs(candidate.power - power) < Math.abs(best.power - power) ? candidate : best),
+    undefined,
+  );
+  const price = kit?.price ?? 0;
+  return { kit, price, payback: savings > 0 ? Math.ceil(price / savings) : 0 };
+}
+
 /** Mandatory formula: average/110 kWp, round up to 0.5 kWp, 580 W modules, 95% savings. */
 export function sizeSystem(monthsKwh: number[], bill: number, kits: Kit[]) {
   const total = monthsKwh.reduce((s, v) => s + v, 0);
@@ -37,13 +47,8 @@ export function sizeSystem(monthsKwh: number[], bill: number, kits: Kit[]) {
   const required = Number((monthlyAverage / 110).toFixed(2));
   const power = Math.ceil((monthlyAverage / 110) * 2) / 2;
   const modules = Math.ceil((power * 1000) / 580);
-  const kit = kits.reduce<Kit | undefined>(
-    (best, k) => (!best || Math.abs(k.power - power) < Math.abs(best.power - power) ? k : best),
-    undefined,
-  );
-  const price = kit?.price ?? 0;
   const savings = Math.round(bill * 0.95);
-  const payback = savings > 0 ? Math.ceil(price / savings) : 0;
+  const { kit, price, payback } = quoteSystem(power, savings, kits);
   return {
     total,
     average,
@@ -59,7 +64,7 @@ export function sizeSystem(monthsKwh: number[], bill: number, kits: Kit[]) {
 }
 
 export function smartProposalMessage(p: SmartProposal) {
-  return `Olá ${p.holder}! Segue sua proposta SolarFlow: kit ${p.power} kWp com ${p.modules} módulos de 580W, investimento ${money(p.price)}, economia de ${money(p.savings)}/mês e retorno em ${p.payback} meses.`;
+  return `Olá ${p.holder}! Segue sua proposta SolarFlow: kit ${p.power} kWp com ${p.modules} módulos de ${p.moduleWatts ?? 580}W, investimento ${money(p.price)}, economia de ${money(p.savings)}/mês e retorno em ${p.payback} meses.`;
 }
 
 export function downloadSmartProposal(p: SmartProposal, company = "Solar Energia SC") {
@@ -75,7 +80,7 @@ export function downloadSmartProposal(p: SmartProposal, company = "Solar Energia
   doc.line(20, 76, 190, 76);
   const rows = [
     `Consumo médio: ${p.average} kWh/mês (média de ${p.monthCount} meses)`,
-    `Kit: ${p.power.toLocaleString("pt-BR")} kWp - ${p.modules} módulos de 580W`,
+    `Kit: ${p.power.toLocaleString("pt-BR")} kWp - ${p.modules} módulos de ${p.moduleWatts ?? 580}W`,
     `Inversor: ${p.power.toLocaleString("pt-BR")} kW`,
     `Valor: ${money(p.price)} (${p.kitName})`,
     `Economia: ${money(p.savings)}/mês`,

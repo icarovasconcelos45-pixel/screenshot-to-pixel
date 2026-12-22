@@ -98,3 +98,39 @@ describe("independent roof demarcations", () => {
     expect(layoutSchema.parse(old).additionalRoofs).toEqual([]);
   });
 });
+
+describe("invoice-sized automatic filling", () => {
+  it("places exactly the invoice quantity rather than filling all available space", () => {
+    const layout = { ...roof(), invoiceSystemPower: 7.5, moduleWatts: 580 as const };
+    const filled = fillEntireRoof(layout);
+    expect(filled.panels).toHaveLength(13);
+    expect(fillEntireRoof(filled).panels).toEqual(filled.panels);
+    expect(filled.panels.every((panel) => panelFits(panel, filled))).toBe(true);
+  });
+  it("allows a larger manual total, persists it and trims excess on the next automatic fill", () => {
+    const layout = { ...roof(), invoiceSystemPower: 7.5, moduleWatts: 580 as const, requestedModules: 20 };
+    const filled = fillEntireRoof(layout);
+    expect(filled.panels).toHaveLength(20);
+    expect(layoutSchema.parse(JSON.parse(JSON.stringify(filled))).requestedModules).toBe(20);
+    const reduced = fillEntireRoof({ ...filled, requestedModules: 13 });
+    expect(reduced.panels).toHaveLength(13);
+    expect(reduced.panels).toEqual(filled.panels.slice(0, 13));
+  });
+  it("recalculates the invoice quantity for the selected wattage", () => {
+    const layout = { ...roof(), invoiceSystemPower: 7.5, moduleWatts: 580 as const };
+    expect(fillEntireRoof(changeModule(layout, 700)).panels).toHaveLength(11);
+  });
+  it("never exceeds the available roof area or obstacles to meet a requested total", () => {
+    const layout = { ...createLayout("1", "Rua"), invoiceSystemPower: 7.5, roof: [{ x: 0, y: 0 }, { x: 2.46, y: 0 }, { x: 2.46, y: 2.38 }, { x: 0, y: 2.38 }] };
+    expect(fillEntireRoof(layout).panels).toHaveLength(2);
+    const blocked = addObstacle(layout, { x: 0, y: 0 }, { x: 2.46, y: 2.38 });
+    expect(fillEntireRoof(blocked).panels).toHaveLength(0);
+  });
+  it("sums metric triangle areas and updates the total after moving a vertex", () => {
+    const first = [{ x: 0, y: 0 }, { x: 12, y: 0 }, { x: 0, y: 10 }];
+    const second = [{ x: 20, y: 0 }, { x: 32, y: 0 }, { x: 20, y: 10 }];
+    const layout = addRoofArea(addRoofArea(createLayout("1", "Rua"), first), second);
+    expect(layoutSummary(layout).area).toBe(120);
+    expect(layoutSummary({ ...layout, roof: [{ x: 0, y: 0 }, { x: 12, y: 0 }, { x: 0, y: 20 }] }).area).toBe(180);
+  });
+});

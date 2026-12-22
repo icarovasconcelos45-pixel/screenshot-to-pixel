@@ -22,6 +22,8 @@ type Store = {
   accountId: string | null;
   layoutDraft: SolarLayout | null;
   setLayoutDraft: React.Dispatch<React.SetStateAction<SolarLayout | null>>;
+  invoicePowerByLead: Record<string, number | undefined>;
+  setInvoicePowerByLead: React.Dispatch<React.SetStateAction<Record<string, number | undefined>>>;
   proposals: SmartProposal[];
   setProposals: React.Dispatch<React.SetStateAction<SmartProposal[]>>;
   leads: Lead[];
@@ -52,11 +54,12 @@ export function SolarProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [accountId, setAccountId] = useState<string | null>(null);
   const [layoutDraft, setLayoutDraft] = useState<SolarLayout | null>(null);
+  const [invoicePowerByLead, setInvoicePowerByLead] = useState<Record<string, number | undefined>>({});
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== "INITIAL_SESSION" && event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       setAccountId(session?.user.id ?? null);
-      if (event === "SIGNED_OUT") { setLayoutDraft(null); queryClient.clear(); }
+      if (event === "SIGNED_OUT") { setLayoutDraft(null); setInvoicePowerByLead({}); queryClient.clear(); }
     });
     return () => data.subscription.unsubscribe();
   }, [queryClient]);
@@ -129,6 +132,8 @@ export function SolarProvider({ children }: { children: ReactNode }) {
         accountId,
         layoutDraft,
         setLayoutDraft,
+        invoicePowerByLead,
+        setInvoicePowerByLead,
         leads,
         setLeads,
         proposals,

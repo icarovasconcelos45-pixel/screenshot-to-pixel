@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseInvoiceExtraction } from "@/lib/solarflow/invoice";
 import { initialKits } from "@/lib/solarflow/data";
 import { sizeSystem } from "@/lib/solarflow/smart-proposal";
+import { createLayout } from "@/lib/solarflow/layout-builder";
+import { fillEntireRoof } from "@/lib/solarflow/designer-geometry";
 
 describe("Leitura de fatura por IA", () => {
   it("aceita titular, endereço e consumo mensal extraídos do modelo", () => {
@@ -52,5 +54,10 @@ describe("Leitura de fatura por IA", () => {
     expect(result.average).toBe(700);
     expect(result.power).toBe(6.5);
     expect(result.modules).toBe(12);
+    const layout = createLayout("1", "Rua");
+    layout.roof = [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 }, { x: 0, y: 20 }];
+    layout.invoiceSystemPower = result.power;
+    layout.moduleWatts = 580;
+    expect(fillEntireRoof(layout).panels).toHaveLength(result.modules);
   });
 });

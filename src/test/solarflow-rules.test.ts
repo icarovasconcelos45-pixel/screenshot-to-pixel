@@ -56,7 +56,7 @@ describe("SolarFlow business rules", () => {
     expect(result.score).toBe(82);
   });
 });
-import { sizeSystem } from "@/lib/solarflow/smart-proposal";
+import { quoteSystem, sizeSystem } from "@/lib/solarflow/smart-proposal";
 describe("Smart proposal sizing", () => {
   const months = [720, 750, 810, 830, 790, 760, 740, 770, 800, 820, 780, 790];
   it("averages 12 months, divides by 110 and rounds up to 7.5 kWp with 13 modules", () => {
@@ -72,5 +72,12 @@ describe("Smart proposal sizing", () => {
     expect(r.kit?.power).toBe(6);
     expect(r.savings).toBe(589);
     expect(r.payback).toBe(Math.ceil(28500 / 589));
+  });
+  it("keeps the quote tied to the actual drawn power when the module quantity changes", () => {
+    const kits = [{ id: "small", name: "Kit 4", power: 4, panels: 7, price: 20000 }, { id: "large", name: "Kit 10", power: 10, panels: 17, price: 40000 }];
+    const small = quoteSystem(2 * 0.58, 800, kits);
+    const large = quoteSystem(20 * 0.58, 800, kits);
+    expect(small.kit?.name).toBe("Kit 4"); expect(small.price).toBe(20000); expect(small.payback).toBe(25);
+    expect(large.kit?.name).toBe("Kit 10"); expect(large.price).toBe(40000); expect(large.payback).toBe(50);
   });
 });

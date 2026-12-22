@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
-import { panelCorners, panelFits, toGeo, toLocal, roofAreas, validRoof, type Point, type SolarLayout } from "@/lib/solarflow/layout-builder";
+import { distance, panelCorners, panelFits, toGeo, toLocal, roofAreas, validRoof, type Point, type SolarLayout } from "@/lib/solarflow/layout-builder";
 import { bearingDelta, normalizeBearing } from "@/lib/solarflow/module-catalog";
 import { satelliteZoom } from "@/lib/solarflow/layout-images";
 import { addObstacle, dragRectangle, fillDraggedArea, panelCellLines, removeRoofArea } from "@/lib/solarflow/designer-geometry";
@@ -85,8 +85,16 @@ export function LayoutMap(props: Props) {
     const L = lib.current, group = layer.current; if (!ready || !L || !group) return;
     group.clearLayers(); const { layout, mode } = props;
     const areas = [layout.roof, ...layout.additionalRoofs];
+    const measureEdges = (points: Point[], closed: boolean) => {
+      points.forEach((a, index) => {
+        const b = points[(index + 1) % points.length];
+        if (!b || (!closed && index === points.length - 1)) return;
+        L.tooltip({ permanent: true, direction: "center", className: "designer-edge-measure", interactive: false }).setLatLng(toGeo(layout.origin, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })).setContent(`${distance(a, b).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} m`).addTo(group);
+      });
+    };
     areas.forEach((points, areaIndex) => {
       if (!validRoof(points)) return;
+      measureEdges(points, true);
       const roof = L.polygon(points.map((p) => toGeo(layout.origin, p)), { color: "#FFD700", fill: false, weight: 1.5, interactive: mode === "erase" }).addTo(group);
       roof.on("click", (event) => { L.DomEvent.stopPropagation(event); if (latest.current.mode === "erase") latest.current.onChange(removeRoofArea(latest.current.layout, areaIndex)); });
       if (mode === "select") points.forEach((p, index) => {
@@ -101,6 +109,7 @@ export function LayoutMap(props: Props) {
       });
     });
     if (mode === "draw") {
+      if (props.drawing.length > 1) measureEdges(props.drawing, false);
       if (props.drawing.length > 1) L.polyline(props.drawing.map((p) => toGeo(layout.origin, p)), { color: "#FFD700", weight: 1.5, interactive: false }).addTo(group);
       props.drawing.forEach((p, index) => {
         const marker = L.marker(toGeo(layout.origin, p), { title: index === 0 ? "Fechar área no primeiro vértice" : `Vértice do desenho ${index + 1}`, icon: L.divIcon({ className: "designer-vertex", iconSize: [8, 8] }) }).addTo(group);
@@ -118,5 +127,5 @@ export function LayoutMap(props: Props) {
     });
   }, [props, ready]);
   // The mode class lives on a wrapper: Leaflet owns the classes of its own container.
-  return <div className={`designer-stage designer-mode-${props.mode}`}><div className="layout-map designer-map" ref={host} role="application" aria-label="Mapa de montagem do telhado" data-map-ready={ready ? "true" : undefined} data-bearing={bearing.toFixed(1)} data-roof-count={roofAreas(props.layout).length} data-drawing-count={props.drawing.length} /><div className="designer-compass"><span>{roofAreas(props.layout).length} áreas demarcadas</span>{props.mode === "draw" && <><span>Clique nos vértices. Feche no primeiro ponto ou conclua a área.</span><button disabled={props.drawing.length < 3} onClick={props.onFinish}>Concluir área</button></>}<button aria-label="Restaurar norte do mapa" onClick={() => map.current?.setBearing(0)}>N ↑ · {Math.round(bearing)}°</button>{props.mode === "rotate" && <span>Arraste ao redor do telhado para girar</span>}</div></div>;
+  return <div className={`designer-stage designer-mode-${props.mode}`}><div className="layout-map designer-map" ref={host} role="application" aria-label="Mapa de montagem do telhado" data-map-ready={ready ? "true" : undefined} data-bearing={bearing.toFixed(1)} data-roof-count={roofAreas(props.layout).length} data-drawing-count={props.drawing.length} /><div className="designer-compass"><span>{roofAreas(props.layout).length} áreas demarcadas</span>{props.mode === "draw" && <><span>Clique nos vértices. Feche no primeiro ponto ou conclua a área.</span><button disabled={props.drawing.length < 3} onClick={props.onFinish}>Concluir área</button></>}{props.mode === "rotate" && <span>Arraste ao redor do telhado para girar</span>}</div><button className="designer-north" aria-label="Restaurar norte do mapa" title="Bússola geográfica — clique para restaurar o norte" onClick={() => map.current?.setBearing(0)}><svg viewBox="0 0 80 80" role="img" aria-label="Bússola geográfica" style={{ transform: `rotate(${bearing}deg)` }}><circle cx="40" cy="40" r="37" fill="white" stroke="#d8dce0" /><text x="40" y="15" textAnchor="middle">N</text><text x="66" y="44" textAnchor="middle">L</text><text x="40" y="73" textAnchor="middle">S</text><text x="14" y="44" textAnchor="middle">O</text><path d="M40 21 L47 45 L40 40 L33 45 Z" fill="#e14545" /><path d="M40 59 L33 35 L40 40 L47 35 Z" fill="#122E6B" /></svg><span>{Math.round(bearing)}°</span></button></div>;
 }
