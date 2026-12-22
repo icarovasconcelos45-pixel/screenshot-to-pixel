@@ -1379,7 +1379,10 @@ textarea.proposal-editable { field-sizing: content; min-height: 34px; }
 .designer button:focus-visible { outline: 2px solid #00afff; outline-offset: 2px; }
 .designer-canvas { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #202720; }
 .designer-map { min-height: 0; height: 100%; touch-action: none; }
-.designer-map .leaflet-tile-pane { filter: none; }
+.designer-map-message { position: absolute; left: 120px; top: 28px; max-width: min(480px, calc(100% - 470px)); color: #232323; background: #fff; padding: 18px 20px; border-radius: 4px; box-shadow: 0 3px 14px #0003; font-size: 13px; }
+.designer-map-message p { margin: 8px 0; }
+.designer-map-message small { color: #737373; }
+@media (max-width: 700px) { .designer-map-message { left: 15px; top: auto; bottom: 125px; max-width: calc(100% - 30px); } }
 .designer-stage { height: 100%; }
 .designer-mode-draw .designer-map, .designer-mode-panels .designer-map, .designer-mode-obstacle .designer-map, .designer-mode-draw .leaflet-interactive { cursor: crosshair !important; }
 .designer-mode-erase .designer-map, .designer-mode-erase .leaflet-interactive { cursor: not-allowed !important; }

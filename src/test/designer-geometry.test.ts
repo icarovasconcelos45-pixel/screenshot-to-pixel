@@ -26,7 +26,18 @@ describe("Designer direct manipulation", () => {
     const { obstacles: _obstacles, ...old } = roof();
     expect(layoutSchema.parse(old).obstacles).toEqual([]);
   });
-  it("provides white cell dividers without labels", () => { expect(panelCellLines({ id: "p", x: 0, y: 0, angle: 0 })).toHaveLength(6); });
+  it("divides the metric panel into six columns and 24 rows at every orientation", () => {
+    const panel = { id: "p", x: 3, y: 4, angle: 0, watts: 620 as const };
+    const lines = panelCellLines(panel);
+    expect(lines).toHaveLength(28);
+    expect(lines.slice(0, 5).every(([a,b]) => a && b && a.x === b.x)).toBe(true);
+    expect(lines.slice(5).every(([a,b]) => a && b && a.y === b.y)).toBe(true);
+    expect(lines[0]?.[0]?.x).toBeCloseTo(3 - 1.134 / 2 + 1.134 / 6);
+    expect(lines[5]?.[0]?.y).toBeCloseTo(4 - 2.382 / 2 + 2.382 / 24);
+    const rotated = panelCellLines({ ...panel, angle: 90 });
+    expect(rotated[0]?.[0]?.x).toBeCloseTo(3 + 2.382 / 2);
+    expect(rotated[0]?.[0]?.y).toBeCloseTo(4 - 1.134 / 2 + 1.134 / 6);
+  });
 });
 describe("module size and map rotation rules", () => {
   it.each([{ watts: 580, length: 2.278, width: 1.134 }, { watts: 600, length: 2.382, width: 1.134 }, { watts: 620, length: 2.382, width: 1.134 }, { watts: 630, length: 2.465, width: 1.134 }, { watts: 700, length: 2.384, width: 1.303 }])("uses reference dimensions for $watts W", ({ watts, length, width }) => {

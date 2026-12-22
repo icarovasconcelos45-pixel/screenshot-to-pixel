@@ -57,4 +57,4 @@ Common findings:
 - The schematic roof viewer is built on three.js with the `3d-game` skill; read it before changing rendering or performance. Share one model builder between the live viewer and image capture. Why: avoid mismatched geometry, WebGL leaks and depth flicker.
 - Use the single full-screen roof Designer for every roof layout entry point (lead, invoice proposal, proposals, menu); do not keep a second module editor. Why: a parallel legacy editor hid the redesign from users.
 
-- Load leaflet-rotate only after Leaflet in the client effect; use its coordinate transforms for rotation, not CSS on the map container. Why: keep tiles, roof geometry and pointer hit testing aligned.
+- Use Google Maps JavaScript satellite with a website-restricted connector browser key for the Designer, and Google Static Maps for proposal captures; never fall back to Esri or expose private GOOGLE_API_KEY. Use native vector heading and OverlayView projections. Why: keep imagery, metric panels and pointer hit testing aligned without disclosing credentials.

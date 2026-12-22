@@ -51,3 +51,9 @@
 - [x] Quantidade automática pela fatura e quantidade manual no Designer
 - [x] Área demarcada em m² e bússola geográfica visual
 - [x] Testes das regras, fluxo com fatura fictícia, tela, proposta/PDF e lint
+
+## Troca do mapa e acabamento das placas
+- [ ] Substituir Esri no Designer e nas capturas por Google Maps satélite
+- [ ] Placas com grade 6 × 24, vidro escuro, alumínio e sombra
+- [ ] Testes, lint e verificação dos estados sem conexão
+- [ ] Conectar Google Maps: aguarda configuração do usuário após recusa do cartão
